@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Окно · Учебная запись на консультацию</title>
+<meta name="description" content="Учебный MVP для семинара по интеграциям. Отправьте заявку и проверьте, где она появилась.">
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #132339;
+    --quiet: #465970;
+    --line: #c9d6e5;
+    --paper: #f0f5fb;
+    --white: #fff;
+    --blue: #204fae;
+    --pale: #dcedff;
+    --green: #134a35;
+    --mint: #e3f2e9;
+    --body: "Segoe UI", Arial, sans-serif;
+    --display: Georgia, "Times New Roman", serif;
+    --mono: Consolas, "Courier New", monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.49 var(--body); }
+  h1, h2, p { margin: 0; }
+  a { color: #193f91; text-underline-offset: .16em; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible, input:focus-visible + span {
+    outline: 3px solid #3562bc;
+    outline-offset: 3px;
+  }
+  .wrap { width: min(1050px, calc(100% - 44px)); margin-inline: auto; }
+  .hero { background: #152840; color: #f6f9ff; padding: 21px 0 42px; }
+  .brand { display: flex; align-items: center; gap: .58em; font-weight: 720; font-size: 15px; }
+  .glyph {
+    display: block; width: 18px; height: 18px; border: 1.5px solid #b8d7ff; border-radius: 4px;
+    background: linear-gradient(90deg, transparent 47%, #b8d7ff 47%, #b8d7ff 55%, transparent 55%);
+  }
+  .hero h1 {
+    font: 500 clamp(2.5rem, 6vw, 4.55rem)/1.07 var(--display);
+    letter-spacing: -.042em; margin: .4em 0 .24em; text-wrap: balance;
+  }
+  .hero p { color: #d8e6f8; max-width: 59ch; }
+  main { padding: 20px 0 34px; }
+  .stage { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .85fr); gap: 12px; }
+  .card { min-width: 0; border: 1px solid var(--line); background: var(--white); border-radius: 13px; padding: 20px; }
+  h2 { font-size: 1.28rem; line-height: 1.24; letter-spacing: -.02em; }
+  .quiet { color: var(--quiet); font-size: .94rem; }
+  fieldset { border: 0; min-width: 0; padding: 0; margin: 14px 0; }
+  legend { padding: 0 0 .38em; font-weight: 690; }
+  .choices { display: flex; flex-wrap: wrap; gap: 7px; }
+  .choice { position: relative; }
+  .choice input { position: absolute; width: 1px; height: 1px; padding: 0; opacity: 0; }
+  .choice span {
+    display: block; padding: .48em .62em; min-width: 58px; border-radius: 7px;
+    text-align: center; background: #f4f8fc; border: 1px solid var(--line); cursor: pointer;
+  }
+  .choice:hover span { background: #e7f1ff; }
+  .choice input:checked + span { background: var(--pale); border-color: #4270b8; color: #123d83; font-weight: 680; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+  .button {
+    display: inline-flex; align-items: center; justify-content: center; width: fit-content;
+    border-radius: 8px; padding: .52em .82em; border: 1px solid var(--line);
+    background: var(--white); font-size: .91rem; font-weight: 690; text-decoration: none; line-height: 1.32;
+  }
+  .button:hover { background: #edf4ff; }
+  .button.primary { color: #fff; background: var(--blue); border-color: var(--blue); }
+  .button.primary:hover { background: #1a3e90; }
+  .button:disabled { opacity: .65; cursor: wait; }
+  .delivery { background: #e7f1fd; border: 1px solid var(--line); padding: 18px; border-radius: 11px; }
+  .delivery h2 { margin-bottom: .45em; }
+  .delivery [role="status"] { min-height: 2.8em; }
+  .received {
+    display: grid; gap: .44em; margin-top: 10px; padding: .76em;
+    border: 1px solid #99bba8; border-radius: 8px; background: var(--mint); color: var(--green);
+  }
+  .received pre { font-size: .87rem; line-height: 1.4; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .extra { margin-top: 14px; display: grid; gap: 10px; }
+  .extra > p { max-width: 78ch; }
+  .date { margin-top: .3em; }
+  footer { margin-top: 13px; font-size: .9rem; }
+  @media (max-width: 740px) { .stage { grid-template-columns: 1fr; } }
+  @media (max-width: 450px) {
+    .wrap { width: calc(100% - 24px); }
+    .card { padding: 14px; }
+    .delivery { padding: 13px; }
+    .hero { padding-bottom: 28px; }
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="brand"><span class="glyph" aria-hidden="true"></span>Окно · Учебный MVP</div>
+    <h1>Запись на консультацию</h1>
+    <p>Выберите тему и время. Учебная заявка уйдёт во внешнюю ленту. Вы увидите там тот же номер и данные.</p>
+  </div>
+</header>
+<main class="wrap">
+  <section class="stage" aria-label="Учебная заявка и её результат">
+    <div class="card">
+      <h2>Учебная заявка</h2>
+      <p class="quiet date"><time id="day"></time> · время по Москве</p>
+      <form id="booking">
+        <fieldset>
+          <legend>Тема</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="subject" value="Разбор MVP" checked><span>Разбор MVP</span></label>
+            <label class="choice"><input type="radio" name="subject" value="Проверка идеи"><span>Проверка идеи</span></label>
+            <label class="choice"><input type="radio" name="subject" value="Подключение сервиса"><span>Подключение сервиса</span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Время</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="time" value="18:00" checked><span>18:00</span></label>
+            <label class="choice"><input type="radio" name="time" value="18:30"><span>18:30</span></label>
+            <label class="choice"><input type="radio" name="time" value="19:00"><span>19:00</span></label>
+          </div>
+        </fieldset>
+        <button class="button primary" type="submit" data-send>Отправить учебную заявку</button>
+      </form>
+    </div>
+    <section class="delivery" id="destination" aria-labelledby="delivery-title">
+      <h2 id="delivery-title">Лента ntfy</h2>
+      <p class="quiet" data-delivery-state role="status">Здесь появится подтверждение после отправки.</p>
+      <div class="received" data-delivery-result hidden>
+        <pre data-delivery-info></pre>
+        <div class="actions">
+          <a class="button" data-delivery-link target="_blank" rel="noopener noreferrer">Открыть ленту</a>
+          <a class="button" data-delivery-proof target="_blank" rel="noopener noreferrer">Ответ сервиса</a>
+        </div>
+      </div>
+      <p class="quiet">В учебную ленту передаются номер заявки, тема и время.</p>
+    </section>
+  </section>
+  <section class="card extra" aria-labelledby="connect-title">
+    <h2 id="connect-title">Подключите сервис к этому MVP</h2>
+    <p class="quiet">Скачайте HTML и возьмите JSON для выбранного сервиса. В своей копии вызовите серверное действие после отправки заявки. Шаблон приёмника лежит в инструкции к семинару.</p>
+    <div class="actions">
+      <a class="button primary" id="download-source" href="index.html" download="okno-mvp.html">Скачать HTML MVP</a>
+      <a class="button" data-export="telegram" download>Telegram</a>
+      <a class="button" data-export="sheets" download>Sheets</a>
+      <a class="button" data-export="drive" download>Drive</a>
+      <a class="button" data-export="calendar" download>Calendar</a>
+      <a class="button" data-export="docs" download>Docs</a>
+      <a class="button" data-export="slides" download>Slides</a>
+    </div>
+  </section>
+  <footer><a href="https://docs.ntfy.sh/publish/" target="_blank" rel="noopener">Документация ntfy</a></footer>
+</main>
+<script>
+'use strict';
+function randomHex(length = 12) {
+  const values = crypto.getRandomValues(new Uint8Array(length));
+  return Array.from(values, value => value.toString(16).padStart(2, '0')).join('');
+}
+
+function nextMoscowDay() {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(new Date(Date.now() + 86400000));
+}
+
+function createBooking(subject, time) {
+  return { id: 'mvp-' + randomHex(5), subject, day: nextMoscowDay(), time };
+}
+
+function bookingMessage(booking) {
+  return ['Учебная заявка ' + booking.id, booking.subject,
+    booking.day + ' · ' + booking.time + ' МСК'].join('\n');
+}
+
+function notificationLinks(channel) {
+  const feed = 'https://ntfy.sh/' + channel;
+  return { feed, lookup: feed + '/json?poll=1' };
+}
+
+async function confirmNotification(lookup, message) {
+  for (const delay of [220, 520, 1050, 1700]) {
+    await new Promise(resolve => setTimeout(resolve, delay));
+    const response = await fetch(lookup, {
+      cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(6000)
+    });
+    if (!response.ok) throw new Error('Внешняя лента ответила HTTP ' + response.status);
+    const lines = (await response.text()).trim().split('\n').filter(Boolean);
+    const receipt = lines.map(line => JSON.parse(line)).find(item =>
+      item.event === 'message' && item.message === message && typeof item.id === 'string'
+    );
+    if (receipt) return receipt;
+  }
+  return null;
+}
+
+function bindBookingDelivery(root, readBooking, onBooking = () => {}, output = root) {
+  const send = root.querySelector('[data-send]');
+  const state = output.querySelector('[data-delivery-state]');
+  const result = output.querySelector('[data-delivery-result]');
+  const info = output.querySelector('[data-delivery-info]');
+  const link = output.querySelector('[data-delivery-link]');
+  const proof = output.querySelector('[data-delivery-proof]');
+  const initialText = send.textContent;
+  let attempt = null;
+  let busy = false;
+
+  root.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (busy) return;
+
+    busy = true;
+    send.disabled = true;
+    send.textContent = 'Отправляем…';
+    state.textContent = 'Ждём ответ от ntfy';
+    result.hidden = true;
+
+    const mustSend = !attempt;
+    if (mustSend) {
+      const booking = readBooking();
+      attempt = {
+        booking,
+        message: bookingMessage(booking),
+        links: notificationLinks('mvp-okno-' + randomHex())
+      };
+      onBooking(booking);
+    }
+    const current = attempt;
+    try {
+      if (mustSend) {
+        const response = await fetch(current.links.feed + '?cache=yes', {
+          method: 'POST', body: current.message, credentials: 'omit', signal: AbortSignal.timeout(7000)
+        });
+        if (!response.ok) {
+          if (response.status < 500) attempt = null;
+          throw new Error('ntfy вернул HTTP ' + response.status);
+        }
+      }
+      state.textContent = 'Ищем заявку во внешней ленте';
+      const receipt = await confirmNotification(current.links.lookup, current.message);
+      if (!receipt) throw new Error('Сообщение ещё не появилось во внешней ленте');
+      result.hidden = false;
+      info.textContent = receipt.message;
+      link.href = current.links.feed;
+      proof.href = current.links.lookup;
+      state.textContent = 'Заявка появилась в ntfy';
+      attempt = null;
+    } catch (error) {
+      state.textContent = attempt
+        ? 'Пока нет подтверждения. Нажмите «Проверить ещё раз».'
+        : 'Сервис отклонил запрос. Попробуйте позже.';
+    } finally {
+      busy = false;
+      send.disabled = false;
+      send.textContent = attempt ? 'Проверить ещё раз' : initialText;
+    }
+  });
+}
+
+const form = document.getElementById('booking');
+const output = document.getElementById('destination');
+const date = document.getElementById('day');
+const tomorrow = nextMoscowDay();
+date.dateTime = tomorrow;
+date.textContent = new Intl.DateTimeFormat('ru-RU', {
+  weekday:'long', day:'numeric', month:'long', timeZone:'Europe/Moscow'
+}).format(new Date(tomorrow + 'T12:00:00+03:00'));
+
+function readBooking() {
+  const values = new FormData(form);
+  return createBooking(values.get('subject'), values.get('time'));
+}
+
+function exportData(booking) {
+  const message = bookingMessage(booking);
+  const bytes = new TextEncoder().encode(message + '\n');
+  return {
+    telegram: {text:message},
+    sheets: {title:booking.subject, note:booking.day + ' ' + booking.time + ' МСК'},
+    drive: {file_name:booking.id + '.txt', file_base64:btoa(String.fromCharCode(...bytes))},
+    calendar: {title:booking.subject, starts_at:booking.day + 'T' + booking.time + ':00+03:00', duration_min:30},
+    docs: {title:booking.subject, body:message},
+    slides: {title:booking.subject, points:['Тема консультации · ' + booking.subject, 'Время · ' + booking.time + ' МСК', 'Номер заявки · ' + booking.id]}
+  };
+}
+
+function updateExports(booking) {
+  const fields = exportData(booking);
+  for (const link of document.querySelectorAll('[data-export]')) {
+    const service = link.dataset.export;
+    const event = {event_id:booking.id, data:fields[service]};
+    link.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(event, null, 2) + '\n');
+    link.download = 'okno-' + service + '.json';
+  }
+}
+
+const sourceLink = new URL(location.href);
+sourceLink.hash = '';
+sourceLink.search = '';
+document.getElementById('download-source').href = sourceLink;
+updateExports(readBooking());
+form.addEventListener('change', () => updateExports(readBooking()));
+bindBookingDelivery(form, readBooking, updateExports, output);
+</script>
+</body>
+</html>
