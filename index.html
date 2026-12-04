@@ -88,6 +88,19 @@
     .delivery { padding: 13px; }
     .hero { padding-bottom: 28px; }
   }
+  .trace-box { margin: 0 0 12px; min-width: 0; }
+  .trace-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+  .trace-tabs button { text-align: left; min-width: 0; background: #f7faf9; color: #172f29; border: 1px solid #9faea4; border-radius: 7px; padding: 8px; line-height: 1.3; }
+  .trace-tabs button[aria-pressed=true] { border-color:#205b46; box-shadow:inset 0 0 0 1px #205b46; background:#e1eee1; }
+  .trace-tabs strong,.trace-tabs small { display:block; }
+  .trace-tabs small { margin-top:3px; color:#465e53; }
+  .trace-tabs [data-state=done] small { color:#1e5c28; font-weight:650; }
+  .trace-tabs [data-state=error] small { color:#902c25; }
+  .trace-panel { margin-top:6px; border:1px solid #aeb9af; border-radius:8px; background:#fafcf9; padding:10px; min-width:0; }
+  .trace-panel p { margin:3px 0; }
+  .trace-panel code { display:block; overflow-wrap:anywhere; }
+  .trace-panel pre,.wire-receipt { margin:6px 0 0; max-height:11rem; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; border-radius:5px; padding:8px; background:#e8eee8; font: .83rem/1.45 Consolas, monospace; }
+  @media(max-width:520px) { .trace-tabs {grid-template-columns:1fr;} .trace-tabs button {display:flex; justify-content:space-between; gap:5px;} .trace-tabs small {margin-top:0;text-align:right;} }
 </style>
 </head>
 <body>
@@ -126,6 +139,7 @@
     <section class="delivery" id="destination" aria-labelledby="delivery-title">
       <h2 id="delivery-title">Лента ntfy</h2>
       <p class="quiet" data-delivery-state role="status">Здесь появится подтверждение после отправки.</p>
+      <div class="trace-box" data-trace></div>
       <div class="received" data-delivery-result hidden>
         <pre data-delivery-info></pre>
         <div class="actions">
@@ -138,9 +152,10 @@
   </section>
   <section class="card extra" aria-labelledby="connect-title">
     <h2 id="connect-title">Подключите сервис к этому MVP</h2>
-    <p class="quiet">Скачайте HTML и возьмите JSON для выбранного сервиса. В своей копии вызовите серверное действие после отправки заявки. Шаблон приёмника лежит в инструкции к семинару.</p>
+    <p class="quiet">Передайте текущую заявку в веб-инструкцию. Там можно выбрать сервис и проверить отправку.</p>
     <div class="actions">
-      <a class="button primary" id="download-source" href="index.html" download="okno-mvp.html">Скачать HTML MVP</a>
+      <a class="button primary" id="web-guide" href="https://jabrailkhalil.github.io/hse-okno-mvp/guide.html">Выбрать сервис для этой заявки</a>
+      <a class="button" id="download-source" href="index.html" download="okno-mvp.html">Скачать HTML MVP</a>
       <a class="button" data-export="telegram" download>Telegram</a>
       <a class="button" data-export="sheets" download>Sheets</a>
       <a class="button" data-export="drive" download>Drive</a>
@@ -153,19 +168,61 @@
 </main>
 <script>
 'use strict';
+function stepTrace(root) {
+  const tabs = document.createElement('div');
+  tabs.className = 'trace-tabs';
+  const panel = document.createElement('div');
+  panel.className = 'trace-panel';
+  const title = document.createElement('strong');
+  const description = document.createElement('p');
+  const method = document.createElement('code');
+  const data = document.createElement('pre');
+  panel.append(title, description, method, data);
+  root.append(tabs, panel);
+  let entries = [];
+  function select(index) {
+    const item = entries[index];
+    tabs.querySelectorAll('button').forEach((button, position) => {
+      button.setAttribute('aria-pressed', String(index === position));
+    });
+    title.textContent = item.title;
+    description.textContent = item.detail;
+    method.hidden = !item.method;
+    method.textContent = item.method || '';
+    data.hidden = !item.data;
+    data.textContent = item.data || '';
+  }
+  return (items, active = 0) => {
+    entries = items;
+    items.forEach((item, index) => {
+      let button = tabs.children[index];
+      if (!button) {
+        button = document.createElement('button');
+        button.type = 'button';
+        button.addEventListener('click', () => select(index));
+        button.append(document.createElement('strong'), document.createElement('small'));
+        tabs.append(button);
+      }
+      button.children[0].textContent = (index + 1) + '. ' + item.title;
+      button.children[1].textContent = item.status;
+      button.dataset.state = item.state || '';
+    });
+    select(active);
+  };
+}
+
 function randomHex(length = 12) {
-  const values = crypto.getRandomValues(new Uint8Array(length));
-  return Array.from(values, value => value.toString(16).padStart(2, '0')).join('');
+  return Array.from(crypto.getRandomValues(new Uint8Array(length)), value => value.toString(16).padStart(2, '0')).join('');
 }
 
 function nextMoscowDay() {
   return new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit'
+    timeZone:'Europe/Moscow', year:'numeric', month:'2-digit', day:'2-digit'
   }).format(new Date(Date.now() + 86400000));
 }
 
 function createBooking(subject, time) {
-  return { id: 'mvp-' + randomHex(5), subject, day: nextMoscowDay(), time };
+  return {id:'mvp-' + randomHex(5), subject, day:nextMoscowDay(), time};
 }
 
 function bookingMessage(booking) {
@@ -173,82 +230,104 @@ function bookingMessage(booking) {
     booking.day + ' · ' + booking.time + ' МСК'].join('\n');
 }
 
-function notificationLinks(channel) {
-  const feed = 'https://ntfy.sh/' + channel;
-  return { feed, lookup: feed + '/json?poll=1' };
+function bookingData(booking) {
+  const body = bookingMessage(booking);
+  const bytes = new TextEncoder().encode(body + '\n');
+  return {
+    telegram: {text:body},
+    sheets: {title:booking.subject,note:booking.day + ' ' + booking.time + ' МСК'},
+    drive: {file_name:booking.id + '.txt', file_base64:btoa(String.fromCharCode(...bytes))},
+    calendar: {title:booking.subject,starts_at:booking.day + 'T' + booking.time + ':00+03:00',duration_min:30},
+    docs: {title:booking.subject,body},
+    slides: {title:booking.subject,points:[booking.subject,booking.time + ' МСК','Номер ' + booking.id]}
+  };
 }
 
-async function confirmNotification(lookup, message) {
+async function confirmNotification(url, message) {
   for (const delay of [220, 520, 1050, 1700]) {
-    await new Promise(resolve => setTimeout(resolve, delay));
-    const response = await fetch(lookup, {
-      cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(6000)
-    });
+    await new Promise(resolve => setTimeout(resolve,delay));
+    const response = await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(6000)});
     if (!response.ok) throw new Error('Внешняя лента ответила HTTP ' + response.status);
     const lines = (await response.text()).trim().split('\n').filter(Boolean);
-    const receipt = lines.map(line => JSON.parse(line)).find(item =>
-      item.event === 'message' && item.message === message && typeof item.id === 'string'
-    );
-    if (receipt) return receipt;
+    const match = lines.map(line => JSON.parse(line)).find(item =>
+      item.event === 'message' && item.message === message && typeof item.id === 'string');
+    if (match) return match;
   }
   return null;
 }
 
-function bindBookingDelivery(root, readBooking, onBooking = () => {}, output = root) {
-  const send = root.querySelector('[data-send]');
+function bindBookingDelivery(form, readBooking, onBooking = () => {}, output = form) {
+  const send = form.querySelector('[data-send]');
   const state = output.querySelector('[data-delivery-state]');
   const result = output.querySelector('[data-delivery-result]');
-  const info = output.querySelector('[data-delivery-info]');
-  const link = output.querySelector('[data-delivery-link]');
-  const proof = output.querySelector('[data-delivery-proof]');
+  const paint = stepTrace(output.querySelector('[data-trace]'));
   const initialText = send.textContent;
   let attempt = null;
   let busy = false;
-
-  root.addEventListener('submit', async event => {
+  const idle = [
+    {title:'Заявка', status:'Готова к отправке', detail:'Из выбранных темы и времени собирается учебная заявка с номером.'},
+    {title:'Отправка', status:'Ожидает', detail:'Браузер отправляет текст заявки в отдельную ленту ntfy.'},
+    {title:'Результат', status:'Ожидает', detail:'После чтения ленты появятся сообщение с тем же номером и ссылка на результат.'}
+  ];
+  paint(idle);
+  form.addEventListener('submit',async event => {
     event.preventDefault();
     if (busy) return;
-
     busy = true;
     send.disabled = true;
-    send.textContent = 'Отправляем…';
-    state.textContent = 'Ждём ответ от ntfy';
-    result.hidden = true;
-
     const mustSend = !attempt;
     if (mustSend) {
       const booking = readBooking();
-      attempt = {
-        booking,
-        message: bookingMessage(booking),
-        links: notificationLinks('mvp-okno-' + randomHex())
-      };
+      const feed = 'https://ntfy.sh/mvp-okno-' + randomHex();
+      attempt = {booking,message:bookingMessage(booking),feed,lookup:feed + '/json?poll=1',http:null};
       onBooking(booking);
     }
     const current = attempt;
+    const steps = [
+      {title:'Заявка',status:'Собрана',state:'done',detail:'Тема, дата, время и номер взяты из формы.',data:JSON.stringify(current.booking,null,2)},
+      {title:'Отправка',status:mustSend ? 'Отправляем' : 'Проверяем',state:'active',detail:'Текст заявки передаётся по HTTP в отдельную ленту.',method:'POST ' + current.feed,data:current.message},
+      {...idle[2],method:'GET ' + current.lookup}
+    ];
+    send.textContent = mustSend ? 'Отправляем…' : 'Проверяем…';
+    state.textContent = mustSend ? 'Отправляем заявку в ntfy.' : 'Сверяем заявку в ленте.';
+    result.hidden = true;
+    paint(steps,mustSend ? 1 : 2);
     try {
       if (mustSend) {
-        const response = await fetch(current.links.feed + '?cache=yes', {
-          method: 'POST', body: current.message, credentials: 'omit', signal: AbortSignal.timeout(7000)
+        const response = await fetch(current.feed + '?cache=yes',{
+          method:'POST',body:current.message,credentials:'omit',signal:AbortSignal.timeout(7000)
         });
+        current.http = response.status;
         if (!response.ok) {
           if (response.status < 500) attempt = null;
-          throw new Error('ntfy вернул HTTP ' + response.status);
+          throw new Error('HTTP ' + response.status);
         }
       }
-      state.textContent = 'Ищем заявку во внешней ленте';
-      const receipt = await confirmNotification(current.links.lookup, current.message);
-      if (!receipt) throw new Error('Сообщение ещё не появилось во внешней ленте');
+      steps[1].status = current.http ? 'HTTP ' + current.http : 'Проверяем по ленте';
+      steps[1].state = current.http ? 'done' : 'active';
+      steps[2].status = 'Ищем в ленте';
+      steps[2].state = 'active';
+      paint(steps,2);
+      const receipt = await confirmNotification(current.lookup,current.message);
+      if (!receipt) throw new Error('Нет записи с этим номером');
+      steps[1].state = 'done';
+      if (!current.http) steps[1].status = 'Доставка подтверждена';
+      steps[2].status = 'Номер совпал';
+      steps[2].state = 'done';
+      steps[2].data = JSON.stringify({id:receipt.id,topic:receipt.topic,message:receipt.message},null,2);
+      paint(steps,2);
       result.hidden = false;
-      info.textContent = receipt.message;
-      link.href = current.links.feed;
-      proof.href = current.links.lookup;
+      output.querySelector('[data-delivery-info]').textContent = receipt.message;
+      output.querySelector('[data-delivery-link]').href = current.feed;
+      output.querySelector('[data-delivery-proof]').href = current.lookup;
       state.textContent = 'Заявка появилась в ntfy';
       attempt = null;
     } catch (error) {
-      state.textContent = attempt
-        ? 'Пока нет подтверждения. Нажмите «Проверить ещё раз».'
-        : 'Сервис отклонил запрос. Попробуйте позже.';
+      const last = current.http && current.http >= 400 ? 1 : 2;
+      steps[last].status = current.http && current.http >= 400 ? 'HTTP ' + current.http : 'Пока без подтверждения';
+      steps[last].state = 'error';
+      paint(steps,last);
+      state.textContent = attempt ? 'Нажмите «Проверить ещё раз», чтобы найти эту же заявку.' : 'Сервис отклонил запрос. Попробуйте позже.';
     } finally {
       busy = false;
       send.disabled = false;
@@ -271,21 +350,11 @@ function readBooking() {
   return createBooking(values.get('subject'), values.get('time'));
 }
 
-function exportData(booking) {
-  const message = bookingMessage(booking);
-  const bytes = new TextEncoder().encode(message + '\n');
-  return {
-    telegram: {text:message},
-    sheets: {title:booking.subject, note:booking.day + ' ' + booking.time + ' МСК'},
-    drive: {file_name:booking.id + '.txt', file_base64:btoa(String.fromCharCode(...bytes))},
-    calendar: {title:booking.subject, starts_at:booking.day + 'T' + booking.time + ':00+03:00', duration_min:30},
-    docs: {title:booking.subject, body:message},
-    slides: {title:booking.subject, points:['Тема консультации · ' + booking.subject, 'Время · ' + booking.time + ' МСК', 'Номер заявки · ' + booking.id]}
-  };
-}
-
 function updateExports(booking) {
-  const fields = exportData(booking);
+  const fields = bookingData(booking);
+  const guide = new URL('https://jabrailkhalil.github.io/hse-okno-mvp/guide.html');
+  guide.search = new URLSearchParams({booking:booking.id,subject:booking.subject,day:booking.day,time:booking.time});
+  document.getElementById('web-guide').href = guide.href;
   for (const link of document.querySelectorAll('[data-export]')) {
     const service = link.dataset.export;
     const event = {event_id:booking.id, data:fields[service]};

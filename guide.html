@@ -1,0 +1,986 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Подключение сервисов к MVP</title>
+<meta name="description" content="Пошаговые инструкции по подключению Telegram и Google-сервисов к учебному продукту.">
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f5f3e7;
+    --panel: #fbf9f0;
+    --ink: #1b2c28;
+    --quiet: #465e53;
+    --line: #a9b5a1;
+    --dark: #172f29;
+    --surface: #e8ebdc;
+    --lime: #d3ef92;
+    --display: Georgia, "Times New Roman", serif;
+    --body: "Segoe UI", Arial, sans-serif;
+    --mono: Consolas, "Courier New", monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.53 var(--body); }
+  h1, h2, h3, p, ol, ul { margin: 0; }
+  ul { padding-inline-start: 1.25em; }
+  li + li { margin-top: .35em; }
+  a { color: #234b36; text-underline-offset: .17em; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  a:focus-visible, button:focus-visible { outline: 3px solid #3475ce; outline-offset: 3px; }
+  code { font: .9em var(--mono); overflow-wrap: anywhere; }
+  em { font-style: normal; color: var(--lime); }
+  .wrap { width: min(1010px, calc(100% - 44px)); margin-inline: auto; }
+  .masthead {
+    background: radial-gradient(ellipse at 87% 22%, #3a554a, transparent 56%), var(--dark);
+    color: #f6f5ea;
+    padding: clamp(24px, 3.8vw, 52px) 0;
+  }
+  .eyebrow {
+    display: block;
+    font-size: .73rem;
+    color: #d4dfd1;
+    font-weight: 720;
+    letter-spacing: .095em;
+    text-transform: uppercase;
+    margin-bottom: .45em;
+  }
+  h1, h2 { font-family: var(--display); font-weight: 500; letter-spacing: -.038em; line-height: 1.08; }
+  h1 { font-size: clamp(2.22rem, 5vw, 4.3rem); margin-bottom: .28em; }
+  h2 { font-size: clamp(1.75rem, 3.6vw, 2.85rem); }
+  h3 { font-size: 1.1rem; line-height: 1.26; letter-spacing: -.015em; }
+  .masthead p { color: #e0e9dd; font-size: 1.05rem; }
+  main { padding-block: 18px 34px; }
+  .routes {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 7px;
+    margin-bottom: 19px;
+  }
+  .route-link {
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: .62em .36em;
+    font-weight: 660;
+    text-align: center;
+    text-decoration: none;
+    line-height: 1.3;
+  }
+  .route-link:hover { background: var(--surface); }
+  .route-link[aria-current="true"] { background: var(--dark); border-color: var(--dark); color: #fbfbf0; }
+  .route-heading { margin: 18px 0 12px; }
+  .route-heading p { color: var(--quiet); margin-top: .38em; max-width: 68ch; }
+  .jump { display: flex; flex-wrap: wrap; gap: .45em 1.05em; margin: 11px 0 14px; font-size: .9rem; }
+  .steps { display: grid; gap: 8px; list-style: none; padding: 0; }
+  .steps > li { margin: 0; }
+  .step {
+    display: grid;
+    grid-template-columns: 35px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 12px;
+    padding: 15px 16px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .step > * { min-width: 0; }
+  .step:first-child { background: #e9efda; }
+  .number {
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #e2ebd5;
+    color: #254537;
+    font: 720 .9rem/1 var(--mono);
+  }
+  .step:first-child .number { background: var(--dark); color: var(--lime); }
+  .step-info { display: grid; gap: .33em; }
+  .step-info p { color: var(--quiet); max-width: 69ch; }
+  .step-info strong { color: var(--ink); }
+  .step-actions { display: grid; justify-items: end; gap: 6px; align-self: start; max-width: 230px; }
+  .row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+  .pill {
+    display: inline-flex;
+    width: fit-content;
+    align-items: center;
+    justify-content: center;
+    gap: .33em;
+    padding: .52em .87em;
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    background: var(--panel);
+    color: var(--dark);
+    text-decoration: none;
+    text-align: center;
+    line-height: 1.27;
+    font-size: .84rem;
+    font-weight: 700;
+  }
+  .pill:hover { background: #dfead0; }
+  .pill.primary { background: var(--dark); color: #f7faec; border-color: var(--dark); }
+  .pill.primary:hover { background: #2e5143; border-color: #2e5143; }
+  .lower {
+    display: grid;
+    gap: 11px;
+    margin-top: 21px;
+  }
+  .block {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    padding: clamp(14px, 2.7vw, 22px);
+    display: grid;
+    gap: 10px;
+  }
+  .block h2 { font-size: clamp(1.52rem, 2.7vw, 2.15rem); }
+  .block ol { padding-left: 1.35em; max-width: 84ch; }
+  .block p { max-width: 84ch; }
+  .muted { color: var(--quiet); font-size: .9rem; }
+  .block.fit { background: var(--surface); }
+  .files { border-top: 1px solid var(--line); padding-top: 10px; }
+  .files-label { font-weight: 690; margin-bottom: 5px; font-size: .93rem; }
+  footer { margin-top: 14px; display: flex; flex-wrap: wrap; gap: .5em 1.05em; font-size: .86rem; }
+  .status {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    max-width: min(350px, calc(100% - 24px));
+    z-index: 1;
+    color: #f5f6ea;
+    background: var(--dark);
+    border: 1px solid #809789;
+    border-radius: 8px;
+    padding: .55em .75em;
+    font-size: .9rem;
+  }
+  .clipboard-fallback { position: fixed; top: 0; left: 0; opacity: 0; width: 1px; height: 1px; }
+  @media (max-width: 760px) {
+    .routes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 620px) {
+    .wrap { width: calc(100% - 22px); }
+    .step { grid-template-columns: 29px minmax(0, 1fr); gap: 8px; padding: 12px; }
+    .number { width: 27px; height: 27px; }
+    .step-actions { grid-column: 2; justify-items: start; display: flex; flex-wrap: wrap; max-width: none; }
+    .route-link { font-size: .88rem; }
+  }
+  @media (max-width: 365px) {
+    .routes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .project-choice {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px 18px; margin: 0 0 14px; padding: 12px 14px;
+    border: 1px solid var(--line); border-radius: 9px; background: var(--surface);
+  }
+  .project-choice p { color: var(--quiet); font-size: .92rem; }
+  .project-choice strong { color: var(--ink); }
+  .route-link[data-route="reserve"] { border-color: #476c50; font-weight: 720; }
+  #reserve-form { display: grid; gap: .65em; }
+  .reserve-result { display: grid; gap: .6em; padding: .8em; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--panel); }
+  .reserve-result pre { font: .9rem/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .trace-box { margin: 0 0 12px; min-width: 0; }
+  .trace-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+  .trace-tabs button { text-align: left; min-width: 0; background: #f7faf9; color: #172f29; border: 1px solid #9faea4; border-radius: 7px; padding: 8px; line-height: 1.3; }
+  .trace-tabs button[aria-pressed=true] { border-color:#205b46; box-shadow:inset 0 0 0 1px #205b46; background:#e1eee1; }
+  .trace-tabs strong,.trace-tabs small { display:block; }
+  .trace-tabs small { margin-top:3px; color:#465e53; }
+  .trace-tabs [data-state=done] small { color:#1e5c28; font-weight:650; }
+  .trace-tabs [data-state=error] small { color:#902c25; }
+  .trace-panel { margin-top:6px; border:1px solid #aeb9af; border-radius:8px; background:#fafcf9; padding:10px; min-width:0; }
+  .trace-panel p { margin:3px 0; }
+  .trace-panel code { display:block; overflow-wrap:anywhere; }
+  .trace-panel pre,.wire-receipt { margin:6px 0 0; max-height:11rem; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; border-radius:5px; padding:8px; background:#e8eee8; font: .83rem/1.45 Consolas, monospace; }
+  @media(max-width:520px) { .trace-tabs {grid-template-columns:1fr;} .trace-tabs button {display:flex; justify-content:space-between; gap:5px;} .trace-tabs small {margin-top:0;text-align:right;} }
+  .trace-intro { margin: 10px 0 6px; color: var(--quiet); font-size:.9rem; }
+  #web-test-form {display:grid;gap:8px;}
+  .wire-fields {display:grid;grid-template-columns: minmax(0,1.3fr) minmax(0,1fr);gap:8px;}
+  #web-test-form label {display:grid;gap:3px;font-size:.88rem;font-weight:650;min-width:0;}
+  #web-test-form input,#web-test-form textarea {width:100%;padding:7px;border:1px solid var(--line);border-radius:6px;color:var(--ink);background:#fff;font:inherit;}
+  #web-test-form textarea {font:.85rem/1.44 var(--mono);resize:vertical;}
+  @media(max-width:650px){.wire-fields{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap">
+    <span class="eyebrow">Семинар 05 · ДЗ 3</span>
+    <h1>Подключение сервисов <em>к MVP</em></h1>
+    <p>Выберите один сервис. Идите по шагам и открывайте нужные страницы кнопками.</p>
+  </div>
+</header>
+<main class="wrap">
+  <section class="project-choice" aria-label="Выберите продукт">
+    <p><strong>Какой продукт подключаем?</strong> Возьмите свой MVP или пример записи на консультацию «Окно».</p>
+    <div class="row">
+      <a class="pill primary" href="https://jabrailkhalil.github.io/hse-okno-mvp/" id="open-example" target="_blank" rel="noopener">Открыть «Окно» в браузере</a>
+      <a class="pill" href="data:text/html;charset=utf-8,%3C!doctype%20html%3E%0A%3Chtml%20lang%3D%22ru%22%3E%0A%3Chead%3E%0A%3Cmeta%20charset%3D%22utf-8%22%3E%0A%3Cmeta%20name%3D%22viewport%22%20content%3D%22width%3Ddevice-width%2C%20initial-scale%3D1%22%3E%0A%3Ctitle%3E%D0%9E%D0%BA%D0%BD%D0%BE%20%C2%B7%20%D0%A3%D1%87%D0%B5%D0%B1%D0%BD%D0%B0%D1%8F%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D1%8C%20%D0%BD%D0%B0%20%D0%BA%D0%BE%D0%BD%D1%81%D1%83%D0%BB%D1%8C%D1%82%D0%B0%D1%86%D0%B8%D1%8E%3C%2Ftitle%3E%0A%3Cmeta%20name%3D%22description%22%20content%3D%22%D0%A3%D1%87%D0%B5%D0%B1%D0%BD%D1%8B%D0%B9%20MVP%20%D0%B4%D0%BB%D1%8F%20%D1%81%D0%B5%D0%BC%D0%B8%D0%BD%D0%B0%D1%80%D0%B0%20%D0%BF%D0%BE%20%D0%B8%D0%BD%D1%82%D0%B5%D0%B3%D1%80%D0%B0%D1%86%D0%B8%D1%8F%D0%BC.%20%D0%9E%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D1%8C%D1%82%D0%B5%20%D0%B7%D0%B0%D1%8F%D0%B2%D0%BA%D1%83%20%D0%B8%20%D0%BF%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D1%8C%D1%82%D0%B5%2C%20%D0%B3%D0%B4%D0%B5%20%D0%BE%D0%BD%D0%B0%20%D0%BF%D0%BE%D1%8F%D0%B2%D0%B8%D0%BB%D0%B0%D1%81%D1%8C.%22%3E%0A%3Cstyle%3E%0A%20%20%3Aroot%20%7B%0A%20%20%20%20color-scheme%3A%20light%3B%0A%20%20%20%20--ink%3A%20%23132339%3B%0A%20%20%20%20--quiet%3A%20%23465970%3B%0A%20%20%20%20--line%3A%20%23c9d6e5%3B%0A%20%20%20%20--paper%3A%20%23f0f5fb%3B%0A%20%20%20%20--white%3A%20%23fff%3B%0A%20%20%20%20--blue%3A%20%23204fae%3B%0A%20%20%20%20--pale%3A%20%23dcedff%3B%0A%20%20%20%20--green%3A%20%23134a35%3B%0A%20%20%20%20--mint%3A%20%23e3f2e9%3B%0A%20%20%20%20--body%3A%20%22Segoe%20UI%22%2C%20Arial%2C%20sans-serif%3B%0A%20%20%20%20--display%3A%20Georgia%2C%20%22Times%20New%20Roman%22%2C%20serif%3B%0A%20%20%20%20--mono%3A%20Consolas%2C%20%22Courier%20New%22%2C%20monospace%3B%0A%20%20%7D%0A%20%20*%2C%20*%3A%3Abefore%2C%20*%3A%3Aafter%20%7B%20box-sizing%3A%20border-box%3B%20%7D%0A%20%20%5Bhidden%5D%20%7B%20display%3A%20none%20!important%3B%20%7D%0A%20%20body%20%7B%20margin%3A%200%3B%20background%3A%20var(--paper)%3B%20color%3A%20var(--ink)%3B%20font%3A%2016px%2F1.49%20var(--body)%3B%20%7D%0A%20%20h1%2C%20h2%2C%20p%20%7B%20margin%3A%200%3B%20%7D%0A%20%20a%20%7B%20color%3A%20%23193f91%3B%20text-underline-offset%3A%20.16em%3B%20%7D%0A%20%20button%20%7B%20font%3A%20inherit%3B%20color%3A%20inherit%3B%20cursor%3A%20pointer%3B%20%7D%0A%20%20button%3Afocus-visible%2C%20a%3Afocus-visible%2C%20input%3Afocus-visible%20%2B%20span%20%7B%0A%20%20%20%20outline%3A%203px%20solid%20%233562bc%3B%0A%20%20%20%20outline-offset%3A%203px%3B%0A%20%20%7D%0A%20%20.wrap%20%7B%20width%3A%20min(1050px%2C%20calc(100%25%20-%2044px))%3B%20margin-inline%3A%20auto%3B%20%7D%0A%20%20.hero%20%7B%20background%3A%20%23152840%3B%20color%3A%20%23f6f9ff%3B%20padding%3A%2021px%200%2042px%3B%20%7D%0A%20%20.brand%20%7B%20display%3A%20flex%3B%20align-items%3A%20center%3B%20gap%3A%20.58em%3B%20font-weight%3A%20720%3B%20font-size%3A%2015px%3B%20%7D%0A%20%20.glyph%20%7B%0A%20%20%20%20display%3A%20block%3B%20width%3A%2018px%3B%20height%3A%2018px%3B%20border%3A%201.5px%20solid%20%23b8d7ff%3B%20border-radius%3A%204px%3B%0A%20%20%20%20background%3A%20linear-gradient(90deg%2C%20transparent%2047%25%2C%20%23b8d7ff%2047%25%2C%20%23b8d7ff%2055%25%2C%20transparent%2055%25)%3B%0A%20%20%7D%0A%20%20.hero%20h1%20%7B%0A%20%20%20%20font%3A%20500%20clamp(2.5rem%2C%206vw%2C%204.55rem)%2F1.07%20var(--display)%3B%0A%20%20%20%20letter-spacing%3A%20-.042em%3B%20margin%3A%20.4em%200%20.24em%3B%20text-wrap%3A%20balance%3B%0A%20%20%7D%0A%20%20.hero%20p%20%7B%20color%3A%20%23d8e6f8%3B%20max-width%3A%2059ch%3B%20%7D%0A%20%20main%20%7B%20padding%3A%2020px%200%2034px%3B%20%7D%0A%20%20.stage%20%7B%20display%3A%20grid%3B%20grid-template-columns%3A%20minmax(0%2C%201.25fr)%20minmax(0%2C%20.85fr)%3B%20gap%3A%2012px%3B%20%7D%0A%20%20.card%20%7B%20min-width%3A%200%3B%20border%3A%201px%20solid%20var(--line)%3B%20background%3A%20var(--white)%3B%20border-radius%3A%2013px%3B%20padding%3A%2020px%3B%20%7D%0A%20%20h2%20%7B%20font-size%3A%201.28rem%3B%20line-height%3A%201.24%3B%20letter-spacing%3A%20-.02em%3B%20%7D%0A%20%20.quiet%20%7B%20color%3A%20var(--quiet)%3B%20font-size%3A%20.94rem%3B%20%7D%0A%20%20fieldset%20%7B%20border%3A%200%3B%20min-width%3A%200%3B%20padding%3A%200%3B%20margin%3A%2014px%200%3B%20%7D%0A%20%20legend%20%7B%20padding%3A%200%200%20.38em%3B%20font-weight%3A%20690%3B%20%7D%0A%20%20.choices%20%7B%20display%3A%20flex%3B%20flex-wrap%3A%20wrap%3B%20gap%3A%207px%3B%20%7D%0A%20%20.choice%20%7B%20position%3A%20relative%3B%20%7D%0A%20%20.choice%20input%20%7B%20position%3A%20absolute%3B%20width%3A%201px%3B%20height%3A%201px%3B%20padding%3A%200%3B%20opacity%3A%200%3B%20%7D%0A%20%20.choice%20span%20%7B%0A%20%20%20%20display%3A%20block%3B%20padding%3A%20.48em%20.62em%3B%20min-width%3A%2058px%3B%20border-radius%3A%207px%3B%0A%20%20%20%20text-align%3A%20center%3B%20background%3A%20%23f4f8fc%3B%20border%3A%201px%20solid%20var(--line)%3B%20cursor%3A%20pointer%3B%0A%20%20%7D%0A%20%20.choice%3Ahover%20span%20%7B%20background%3A%20%23e7f1ff%3B%20%7D%0A%20%20.choice%20input%3Achecked%20%2B%20span%20%7B%20background%3A%20var(--pale)%3B%20border-color%3A%20%234270b8%3B%20color%3A%20%23123d83%3B%20font-weight%3A%20680%3B%20%7D%0A%20%20.actions%20%7B%20display%3A%20flex%3B%20flex-wrap%3A%20wrap%3B%20align-items%3A%20center%3B%20gap%3A%207px%3B%20%7D%0A%20%20.button%20%7B%0A%20%20%20%20display%3A%20inline-flex%3B%20align-items%3A%20center%3B%20justify-content%3A%20center%3B%20width%3A%20fit-content%3B%0A%20%20%20%20border-radius%3A%208px%3B%20padding%3A%20.52em%20.82em%3B%20border%3A%201px%20solid%20var(--line)%3B%0A%20%20%20%20background%3A%20var(--white)%3B%20font-size%3A%20.91rem%3B%20font-weight%3A%20690%3B%20text-decoration%3A%20none%3B%20line-height%3A%201.32%3B%0A%20%20%7D%0A%20%20.button%3Ahover%20%7B%20background%3A%20%23edf4ff%3B%20%7D%0A%20%20.button.primary%20%7B%20color%3A%20%23fff%3B%20background%3A%20var(--blue)%3B%20border-color%3A%20var(--blue)%3B%20%7D%0A%20%20.button.primary%3Ahover%20%7B%20background%3A%20%231a3e90%3B%20%7D%0A%20%20.button%3Adisabled%20%7B%20opacity%3A%20.65%3B%20cursor%3A%20wait%3B%20%7D%0A%20%20.delivery%20%7B%20background%3A%20%23e7f1fd%3B%20border%3A%201px%20solid%20var(--line)%3B%20padding%3A%2018px%3B%20border-radius%3A%2011px%3B%20%7D%0A%20%20.delivery%20h2%20%7B%20margin-bottom%3A%20.45em%3B%20%7D%0A%20%20.delivery%20%5Brole%3D%22status%22%5D%20%7B%20min-height%3A%202.8em%3B%20%7D%0A%20%20.received%20%7B%0A%20%20%20%20display%3A%20grid%3B%20gap%3A%20.44em%3B%20margin-top%3A%2010px%3B%20padding%3A%20.76em%3B%0A%20%20%20%20border%3A%201px%20solid%20%2399bba8%3B%20border-radius%3A%208px%3B%20background%3A%20var(--mint)%3B%20color%3A%20var(--green)%3B%0A%20%20%7D%0A%20%20.received%20pre%20%7B%20font-size%3A%20.87rem%3B%20line-height%3A%201.4%3B%20margin%3A%200%3B%20white-space%3A%20pre-wrap%3B%20overflow-wrap%3A%20anywhere%3B%20%7D%0A%20%20.extra%20%7B%20margin-top%3A%2014px%3B%20display%3A%20grid%3B%20gap%3A%2010px%3B%20%7D%0A%20%20.extra%20%3E%20p%20%7B%20max-width%3A%2078ch%3B%20%7D%0A%20%20.date%20%7B%20margin-top%3A%20.3em%3B%20%7D%0A%20%20footer%20%7B%20margin-top%3A%2013px%3B%20font-size%3A%20.9rem%3B%20%7D%0A%20%20%40media%20(max-width%3A%20740px)%20%7B%20.stage%20%7B%20grid-template-columns%3A%201fr%3B%20%7D%20%7D%0A%20%20%40media%20(max-width%3A%20450px)%20%7B%0A%20%20%20%20.wrap%20%7B%20width%3A%20calc(100%25%20-%2024px)%3B%20%7D%0A%20%20%20%20.card%20%7B%20padding%3A%2014px%3B%20%7D%0A%20%20%20%20.delivery%20%7B%20padding%3A%2013px%3B%20%7D%0A%20%20%20%20.hero%20%7B%20padding-bottom%3A%2028px%3B%20%7D%0A%20%20%7D%0A%20%20.trace-box%20%7B%20margin%3A%200%200%2012px%3B%20min-width%3A%200%3B%20%7D%0A%20%20.trace-tabs%20%7B%20display%3A%20grid%3B%20grid-template-columns%3A%20repeat(3%2Cminmax(0%2C1fr))%3B%20gap%3A%205px%3B%20%7D%0A%20%20.trace-tabs%20button%20%7B%20text-align%3A%20left%3B%20min-width%3A%200%3B%20background%3A%20%23f7faf9%3B%20color%3A%20%23172f29%3B%20border%3A%201px%20solid%20%239faea4%3B%20border-radius%3A%207px%3B%20padding%3A%208px%3B%20line-height%3A%201.3%3B%20%7D%0A%20%20.trace-tabs%20button%5Baria-pressed%3Dtrue%5D%20%7B%20border-color%3A%23205b46%3B%20box-shadow%3Ainset%200%200%200%201px%20%23205b46%3B%20background%3A%23e1eee1%3B%20%7D%0A%20%20.trace-tabs%20strong%2C.trace-tabs%20small%20%7B%20display%3Ablock%3B%20%7D%0A%20%20.trace-tabs%20small%20%7B%20margin-top%3A3px%3B%20color%3A%23465e53%3B%20%7D%0A%20%20.trace-tabs%20%5Bdata-state%3Ddone%5D%20small%20%7B%20color%3A%231e5c28%3B%20font-weight%3A650%3B%20%7D%0A%20%20.trace-tabs%20%5Bdata-state%3Derror%5D%20small%20%7B%20color%3A%23902c25%3B%20%7D%0A%20%20.trace-panel%20%7B%20margin-top%3A6px%3B%20border%3A1px%20solid%20%23aeb9af%3B%20border-radius%3A8px%3B%20background%3A%23fafcf9%3B%20padding%3A10px%3B%20min-width%3A0%3B%20%7D%0A%20%20.trace-panel%20p%20%7B%20margin%3A3px%200%3B%20%7D%0A%20%20.trace-panel%20code%20%7B%20display%3Ablock%3B%20overflow-wrap%3Aanywhere%3B%20%7D%0A%20%20.trace-panel%20pre%2C.wire-receipt%20%7B%20margin%3A6px%200%200%3B%20max-height%3A11rem%3B%20overflow%3Aauto%3B%20white-space%3Apre-wrap%3B%20overflow-wrap%3Aanywhere%3B%20border-radius%3A5px%3B%20padding%3A8px%3B%20background%3A%23e8eee8%3B%20font%3A%20.83rem%2F1.45%20Consolas%2C%20monospace%3B%20%7D%0A%20%20%40media(max-width%3A520px)%20%7B%20.trace-tabs%20%7Bgrid-template-columns%3A1fr%3B%7D%20.trace-tabs%20button%20%7Bdisplay%3Aflex%3B%20justify-content%3Aspace-between%3B%20gap%3A5px%3B%7D%20.trace-tabs%20small%20%7Bmargin-top%3A0%3Btext-align%3Aright%3B%7D%20%7D%0A%3C%2Fstyle%3E%0A%3C%2Fhead%3E%0A%3Cbody%3E%0A%3Cheader%20class%3D%22hero%22%3E%0A%20%20%3Cdiv%20class%3D%22wrap%22%3E%0A%20%20%20%20%3Cdiv%20class%3D%22brand%22%3E%3Cspan%20class%3D%22glyph%22%20aria-hidden%3D%22true%22%3E%3C%2Fspan%3E%D0%9E%D0%BA%D0%BD%D0%BE%20%C2%B7%20%D0%A3%D1%87%D0%B5%D0%B1%D0%BD%D1%8B%D0%B9%20MVP%3C%2Fdiv%3E%0A%20%20%20%20%3Ch1%3E%D0%97%D0%B0%D0%BF%D0%B8%D1%81%D1%8C%20%D0%BD%D0%B0%20%D0%BA%D0%BE%D0%BD%D1%81%D1%83%D0%BB%D1%8C%D1%82%D0%B0%D1%86%D0%B8%D1%8E%3C%2Fh1%3E%0A%20%20%20%20%3Cp%3E%D0%92%D1%8B%D0%B1%D0%B5%D1%80%D0%B8%D1%82%D0%B5%20%D1%82%D0%B5%D0%BC%D1%83%20%D0%B8%20%D0%B2%D1%80%D0%B5%D0%BC%D1%8F.%20%D0%A3%D1%87%D0%B5%D0%B1%D0%BD%D0%B0%D1%8F%20%D0%B7%D0%B0%D1%8F%D0%B2%D0%BA%D0%B0%20%D1%83%D0%B9%D0%B4%D1%91%D1%82%20%D0%B2%D0%BE%20%D0%B2%D0%BD%D0%B5%D1%88%D0%BD%D1%8E%D1%8E%20%D0%BB%D0%B5%D0%BD%D1%82%D1%83.%20%D0%92%D1%8B%20%D1%83%D0%B2%D0%B8%D0%B4%D0%B8%D1%82%D0%B5%20%D1%82%D0%B0%D0%BC%20%D1%82%D0%BE%D1%82%20%D0%B6%D0%B5%20%D0%BD%D0%BE%D0%BC%D0%B5%D1%80%20%D0%B8%20%D0%B4%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5.%3C%2Fp%3E%0A%20%20%3C%2Fdiv%3E%0A%3C%2Fheader%3E%0A%3Cmain%20class%3D%22wrap%22%3E%0A%20%20%3Csection%20class%3D%22stage%22%20aria-label%3D%22%D0%A3%D1%87%D0%B5%D0%B1%D0%BD%D0%B0%D1%8F%20%D0%B7%D0%B0%D1%8F%D0%B2%D0%BA%D0%B0%20%D0%B8%20%D0%B5%D1%91%20%D1%80%D0%B5%D0%B7%D1%83%D0%BB%D1%8C%D1%82%D0%B0%D1%82%22%3E%0A%20%20%20%20%3Cdiv%20class%3D%22card%22%3E%0A%20%20%20%20%20%20%3Ch2%3E%D0%A3%D1%87%D0%B5%D0%B1%D0%BD%D0%B0%D1%8F%20%D0%B7%D0%B0%D1%8F%D0%B2%D0%BA%D0%B0%3C%2Fh2%3E%0A%20%20%20%20%20%20%3Cp%20class%3D%22quiet%20date%22%3E%3Ctime%20id%3D%22day%22%3E%3C%2Ftime%3E%20%C2%B7%20%D0%B2%D1%80%D0%B5%D0%BC%D1%8F%20%D0%BF%D0%BE%20%D0%9C%D0%BE%D1%81%D0%BA%D0%B2%D0%B5%3C%2Fp%3E%0A%20%20%20%20%20%20%3Cform%20id%3D%22booking%22%3E%0A%20%20%20%20%20%20%20%20%3Cfieldset%3E%0A%20%20%20%20%20%20%20%20%20%20%3Clegend%3E%D0%A2%D0%B5%D0%BC%D0%B0%3C%2Flegend%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cdiv%20class%3D%22choices%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Clabel%20class%3D%22choice%22%3E%3Cinput%20type%3D%22radio%22%20name%3D%22subject%22%20value%3D%22%D0%A0%D0%B0%D0%B7%D0%B1%D0%BE%D1%80%20MVP%22%20checked%3E%3Cspan%3E%D0%A0%D0%B0%D0%B7%D0%B1%D0%BE%D1%80%20MVP%3C%2Fspan%3E%3C%2Flabel%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Clabel%20class%3D%22choice%22%3E%3Cinput%20type%3D%22radio%22%20name%3D%22subject%22%20value%3D%22%D0%9F%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%BA%D0%B0%20%D0%B8%D0%B4%D0%B5%D0%B8%22%3E%3Cspan%3E%D0%9F%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%BA%D0%B0%20%D0%B8%D0%B4%D0%B5%D0%B8%3C%2Fspan%3E%3C%2Flabel%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Clabel%20class%3D%22choice%22%3E%3Cinput%20type%3D%22radio%22%20name%3D%22subject%22%20value%3D%22%D0%9F%D0%BE%D0%B4%D0%BA%D0%BB%D1%8E%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%81%D0%B5%D1%80%D0%B2%D0%B8%D1%81%D0%B0%22%3E%3Cspan%3E%D0%9F%D0%BE%D0%B4%D0%BA%D0%BB%D1%8E%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%81%D0%B5%D1%80%D0%B2%D0%B8%D1%81%D0%B0%3C%2Fspan%3E%3C%2Flabel%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2Fdiv%3E%0A%20%20%20%20%20%20%20%20%3C%2Ffieldset%3E%0A%20%20%20%20%20%20%20%20%3Cfieldset%3E%0A%20%20%20%20%20%20%20%20%20%20%3Clegend%3E%D0%92%D1%80%D0%B5%D0%BC%D1%8F%3C%2Flegend%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cdiv%20class%3D%22choices%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Clabel%20class%3D%22choice%22%3E%3Cinput%20type%3D%22radio%22%20name%3D%22time%22%20value%3D%2218%3A00%22%20checked%3E%3Cspan%3E18%3A00%3C%2Fspan%3E%3C%2Flabel%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Clabel%20class%3D%22choice%22%3E%3Cinput%20type%3D%22radio%22%20name%3D%22time%22%20value%3D%2218%3A30%22%3E%3Cspan%3E18%3A30%3C%2Fspan%3E%3C%2Flabel%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Clabel%20class%3D%22choice%22%3E%3Cinput%20type%3D%22radio%22%20name%3D%22time%22%20value%3D%2219%3A00%22%3E%3Cspan%3E19%3A00%3C%2Fspan%3E%3C%2Flabel%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2Fdiv%3E%0A%20%20%20%20%20%20%20%20%3C%2Ffieldset%3E%0A%20%20%20%20%20%20%20%20%3Cbutton%20class%3D%22button%20primary%22%20type%3D%22submit%22%20data-send%3E%D0%9E%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D0%B8%D1%82%D1%8C%20%D1%83%D1%87%D0%B5%D0%B1%D0%BD%D1%83%D1%8E%20%D0%B7%D0%B0%D1%8F%D0%B2%D0%BA%D1%83%3C%2Fbutton%3E%0A%20%20%20%20%20%20%3C%2Fform%3E%0A%20%20%20%20%3C%2Fdiv%3E%0A%20%20%20%20%3Csection%20class%3D%22delivery%22%20id%3D%22destination%22%20aria-labelledby%3D%22delivery-title%22%3E%0A%20%20%20%20%20%20%3Ch2%20id%3D%22delivery-title%22%3E%D0%9B%D0%B5%D0%BD%D1%82%D0%B0%20ntfy%3C%2Fh2%3E%0A%20%20%20%20%20%20%3Cp%20class%3D%22quiet%22%20data-delivery-state%20role%3D%22status%22%3E%D0%97%D0%B4%D0%B5%D1%81%D1%8C%20%D0%BF%D0%BE%D1%8F%D0%B2%D0%B8%D1%82%D1%81%D1%8F%20%D0%BF%D0%BE%D0%B4%D1%82%D0%B2%D0%B5%D1%80%D0%B6%D0%B4%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D1%81%D0%BB%D0%B5%20%D0%BE%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D0%BA%D0%B8.%3C%2Fp%3E%0A%20%20%20%20%20%20%3Cdiv%20class%3D%22trace-box%22%20data-trace%3E%3C%2Fdiv%3E%0A%20%20%20%20%20%20%3Cdiv%20class%3D%22received%22%20data-delivery-result%20hidden%3E%0A%20%20%20%20%20%20%20%20%3Cpre%20data-delivery-info%3E%3C%2Fpre%3E%0A%20%20%20%20%20%20%20%20%3Cdiv%20class%3D%22actions%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Ca%20class%3D%22button%22%20data-delivery-link%20target%3D%22_blank%22%20rel%3D%22noopener%20noreferrer%22%3E%D0%9E%D1%82%D0%BA%D1%80%D1%8B%D1%82%D1%8C%20%D0%BB%D0%B5%D0%BD%D1%82%D1%83%3C%2Fa%3E%0A%20%20%20%20%20%20%20%20%20%20%3Ca%20class%3D%22button%22%20data-delivery-proof%20target%3D%22_blank%22%20rel%3D%22noopener%20noreferrer%22%3E%D0%9E%D1%82%D0%B2%D0%B5%D1%82%20%D1%81%D0%B5%D1%80%D0%B2%D0%B8%D1%81%D0%B0%3C%2Fa%3E%0A%20%20%20%20%20%20%20%20%3C%2Fdiv%3E%0A%20%20%20%20%20%20%3C%2Fdiv%3E%0A%20%20%20%20%20%20%3Cp%20class%3D%22quiet%22%3E%D0%92%20%D1%83%D1%87%D0%B5%D0%B1%D0%BD%D1%83%D1%8E%20%D0%BB%D0%B5%D0%BD%D1%82%D1%83%20%D0%BF%D0%B5%D1%80%D0%B5%D0%B4%D0%B0%D1%8E%D1%82%D1%81%D1%8F%20%D0%BD%D0%BE%D0%BC%D0%B5%D1%80%20%D0%B7%D0%B0%D1%8F%D0%B2%D0%BA%D0%B8%2C%20%D1%82%D0%B5%D0%BC%D0%B0%20%D0%B8%20%D0%B2%D1%80%D0%B5%D0%BC%D1%8F.%3C%2Fp%3E%0A%20%20%20%20%3C%2Fsection%3E%0A%20%20%3C%2Fsection%3E%0A%20%20%3Csection%20class%3D%22card%20extra%22%20aria-labelledby%3D%22connect-title%22%3E%0A%20%20%20%20%3Ch2%20id%3D%22connect-title%22%3E%D0%9F%D0%BE%D0%B4%D0%BA%D0%BB%D1%8E%D1%87%D0%B8%D1%82%D0%B5%20%D1%81%D0%B5%D1%80%D0%B2%D0%B8%D1%81%20%D0%BA%20%D1%8D%D1%82%D0%BE%D0%BC%D1%83%20MVP%3C%2Fh2%3E%0A%20%20%20%20%3Cp%20class%3D%22quiet%22%3E%D0%9F%D0%B5%D1%80%D0%B5%D0%B4%D0%B0%D0%B9%D1%82%D0%B5%20%D1%82%D0%B5%D0%BA%D1%83%D1%89%D1%83%D1%8E%20%D0%B7%D0%B0%D1%8F%D0%B2%D0%BA%D1%83%20%D0%B2%20%D0%B2%D0%B5%D0%B1-%D0%B8%D0%BD%D1%81%D1%82%D1%80%D1%83%D0%BA%D1%86%D0%B8%D1%8E.%20%D0%A2%D0%B0%D0%BC%20%D0%BC%D0%BE%D0%B6%D0%BD%D0%BE%20%D0%B2%D1%8B%D0%B1%D1%80%D0%B0%D1%82%D1%8C%20%D1%81%D0%B5%D1%80%D0%B2%D0%B8%D1%81%20%D0%B8%20%D0%BF%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%B8%D1%82%D1%8C%20%D0%BE%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D0%BA%D1%83.%3C%2Fp%3E%0A%20%20%20%20%3Cdiv%20class%3D%22actions%22%3E%0A%20%20%20%20%20%20%3Ca%20class%3D%22button%20primary%22%20id%3D%22web-guide%22%20href%3D%22https%3A%2F%2Fjabrailkhalil.github.io%2Fhse-okno-mvp%2Fguide.html%22%3E%D0%92%D1%8B%D0%B1%D1%80%D0%B0%D1%82%D1%8C%20%D1%81%D0%B5%D1%80%D0%B2%D0%B8%D1%81%20%D0%B4%D0%BB%D1%8F%20%D1%8D%D1%82%D0%BE%D0%B9%20%D0%B7%D0%B0%D1%8F%D0%B2%D0%BA%D0%B8%3C%2Fa%3E%0A%20%20%20%20%20%20%3Ca%20class%3D%22button%22%20id%3D%22download-source%22%20href%3D%22index.html%22%20download%3D%22okno-mvp.html%22%3E%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C%20HTML%20MVP%3C%2Fa%3E%0A%20%20%20%20%20%20%3Ca%20class%3D%22button%22%20data-export%3D%22telegram%22%20download%3ETelegram%3C%2Fa%3E%0A%20%20%20%20%20%20%3Ca%20class%3D%22button%22%20data-export%3D%22sheets%22%20download%3ESheets%3C%2Fa%3E%0A%20%20%20%20%20%20%3Ca%20class%3D%22button%22%20data-export%3D%22drive%22%20download%3EDrive%3C%2Fa%3E%0A%20%20%20%20%20%20%3Ca%20class%3D%22button%22%20data-export%3D%22calendar%22%20download%3ECalendar%3C%2Fa%3E%0A%20%20%20%20%20%20%3Ca%20class%3D%22button%22%20data-export%3D%22docs%22%20download%3EDocs%3C%2Fa%3E%0A%20%20%20%20%20%20%3Ca%20class%3D%22button%22%20data-export%3D%22slides%22%20download%3ESlides%3C%2Fa%3E%0A%20%20%20%20%3C%2Fdiv%3E%0A%20%20%3C%2Fsection%3E%0A%20%20%3Cfooter%3E%3Ca%20href%3D%22https%3A%2F%2Fdocs.ntfy.sh%2Fpublish%2F%22%20target%3D%22_blank%22%20rel%3D%22noopener%22%3E%D0%94%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D0%B0%D1%86%D0%B8%D1%8F%20ntfy%3C%2Fa%3E%3C%2Ffooter%3E%0A%3C%2Fmain%3E%0A%3Cscript%3E%0A'use%20strict'%3B%0Afunction%20stepTrace(root)%20%7B%0A%20%20const%20tabs%20%3D%20document.createElement('div')%3B%0A%20%20tabs.className%20%3D%20'trace-tabs'%3B%0A%20%20const%20panel%20%3D%20document.createElement('div')%3B%0A%20%20panel.className%20%3D%20'trace-panel'%3B%0A%20%20const%20title%20%3D%20document.createElement('strong')%3B%0A%20%20const%20description%20%3D%20document.createElement('p')%3B%0A%20%20const%20method%20%3D%20document.createElement('code')%3B%0A%20%20const%20data%20%3D%20document.createElement('pre')%3B%0A%20%20panel.append(title%2C%20description%2C%20method%2C%20data)%3B%0A%20%20root.append(tabs%2C%20panel)%3B%0A%20%20let%20entries%20%3D%20%5B%5D%3B%0A%20%20function%20select(index)%20%7B%0A%20%20%20%20const%20item%20%3D%20entries%5Bindex%5D%3B%0A%20%20%20%20tabs.querySelectorAll('button').forEach((button%2C%20position)%20%3D%3E%20%7B%0A%20%20%20%20%20%20button.setAttribute('aria-pressed'%2C%20String(index%20%3D%3D%3D%20position))%3B%0A%20%20%20%20%7D)%3B%0A%20%20%20%20title.textContent%20%3D%20item.title%3B%0A%20%20%20%20description.textContent%20%3D%20item.detail%3B%0A%20%20%20%20method.hidden%20%3D%20!item.method%3B%0A%20%20%20%20method.textContent%20%3D%20item.method%20%7C%7C%20''%3B%0A%20%20%20%20data.hidden%20%3D%20!item.data%3B%0A%20%20%20%20data.textContent%20%3D%20item.data%20%7C%7C%20''%3B%0A%20%20%7D%0A%20%20return%20(items%2C%20active%20%3D%200)%20%3D%3E%20%7B%0A%20%20%20%20entries%20%3D%20items%3B%0A%20%20%20%20items.forEach((item%2C%20index)%20%3D%3E%20%7B%0A%20%20%20%20%20%20let%20button%20%3D%20tabs.children%5Bindex%5D%3B%0A%20%20%20%20%20%20if%20(!button)%20%7B%0A%20%20%20%20%20%20%20%20button%20%3D%20document.createElement('button')%3B%0A%20%20%20%20%20%20%20%20button.type%20%3D%20'button'%3B%0A%20%20%20%20%20%20%20%20button.addEventListener('click'%2C%20()%20%3D%3E%20select(index))%3B%0A%20%20%20%20%20%20%20%20button.append(document.createElement('strong')%2C%20document.createElement('small'))%3B%0A%20%20%20%20%20%20%20%20tabs.append(button)%3B%0A%20%20%20%20%20%20%7D%0A%20%20%20%20%20%20button.children%5B0%5D.textContent%20%3D%20(index%20%2B%201)%20%2B%20'.%20'%20%2B%20item.title%3B%0A%20%20%20%20%20%20button.children%5B1%5D.textContent%20%3D%20item.status%3B%0A%20%20%20%20%20%20button.dataset.state%20%3D%20item.state%20%7C%7C%20''%3B%0A%20%20%20%20%7D)%3B%0A%20%20%20%20select(active)%3B%0A%20%20%7D%3B%0A%7D%0A%0Afunction%20randomHex(length%20%3D%2012)%20%7B%0A%20%20return%20Array.from(crypto.getRandomValues(new%20Uint8Array(length))%2C%20value%20%3D%3E%20value.toString(16).padStart(2%2C%20'0')).join('')%3B%0A%7D%0A%0Afunction%20nextMoscowDay()%20%7B%0A%20%20return%20new%20Intl.DateTimeFormat('sv-SE'%2C%20%7B%0A%20%20%20%20timeZone%3A'Europe%2FMoscow'%2C%20year%3A'numeric'%2C%20month%3A'2-digit'%2C%20day%3A'2-digit'%0A%20%20%7D).format(new%20Date(Date.now()%20%2B%2086400000))%3B%0A%7D%0A%0Afunction%20createBooking(subject%2C%20time)%20%7B%0A%20%20return%20%7Bid%3A'mvp-'%20%2B%20randomHex(5)%2C%20subject%2C%20day%3AnextMoscowDay()%2C%20time%7D%3B%0A%7D%0A%0Afunction%20bookingMessage(booking)%20%7B%0A%20%20return%20%5B'%D0%A3%D1%87%D0%B5%D0%B1%D0%BD%D0%B0%D1%8F%20%D0%B7%D0%B0%D1%8F%D0%B2%D0%BA%D0%B0%20'%20%2B%20booking.id%2C%20booking.subject%2C%0A%20%20%20%20booking.day%20%2B%20'%20%C2%B7%20'%20%2B%20booking.time%20%2B%20'%20%D0%9C%D0%A1%D0%9A'%5D.join('%5Cn')%3B%0A%7D%0A%0Afunction%20bookingData(booking)%20%7B%0A%20%20const%20body%20%3D%20bookingMessage(booking)%3B%0A%20%20const%20bytes%20%3D%20new%20TextEncoder().encode(body%20%2B%20'%5Cn')%3B%0A%20%20return%20%7B%0A%20%20%20%20telegram%3A%20%7Btext%3Abody%7D%2C%0A%20%20%20%20sheets%3A%20%7Btitle%3Abooking.subject%2Cnote%3Abooking.day%20%2B%20'%20'%20%2B%20booking.time%20%2B%20'%20%D0%9C%D0%A1%D0%9A'%7D%2C%0A%20%20%20%20drive%3A%20%7Bfile_name%3Abooking.id%20%2B%20'.txt'%2C%20file_base64%3Abtoa(String.fromCharCode(...bytes))%7D%2C%0A%20%20%20%20calendar%3A%20%7Btitle%3Abooking.subject%2Cstarts_at%3Abooking.day%20%2B%20'T'%20%2B%20booking.time%20%2B%20'%3A00%2B03%3A00'%2Cduration_min%3A30%7D%2C%0A%20%20%20%20docs%3A%20%7Btitle%3Abooking.subject%2Cbody%7D%2C%0A%20%20%20%20slides%3A%20%7Btitle%3Abooking.subject%2Cpoints%3A%5Bbooking.subject%2Cbooking.time%20%2B%20'%20%D0%9C%D0%A1%D0%9A'%2C'%D0%9D%D0%BE%D0%BC%D0%B5%D1%80%20'%20%2B%20booking.id%5D%7D%0A%20%20%7D%3B%0A%7D%0A%0Aasync%20function%20confirmNotification(url%2C%20message)%20%7B%0A%20%20for%20(const%20delay%20of%20%5B220%2C%20520%2C%201050%2C%201700%5D)%20%7B%0A%20%20%20%20await%20new%20Promise(resolve%20%3D%3E%20setTimeout(resolve%2Cdelay))%3B%0A%20%20%20%20const%20response%20%3D%20await%20fetch(url%2C%7Bcache%3A'no-store'%2Ccredentials%3A'omit'%2Csignal%3AAbortSignal.timeout(6000)%7D)%3B%0A%20%20%20%20if%20(!response.ok)%20throw%20new%20Error('%D0%92%D0%BD%D0%B5%D1%88%D0%BD%D1%8F%D1%8F%20%D0%BB%D0%B5%D0%BD%D1%82%D0%B0%20%D0%BE%D1%82%D0%B2%D0%B5%D1%82%D0%B8%D0%BB%D0%B0%20HTTP%20'%20%2B%20response.status)%3B%0A%20%20%20%20const%20lines%20%3D%20(await%20response.text()).trim().split('%5Cn').filter(Boolean)%3B%0A%20%20%20%20const%20match%20%3D%20lines.map(line%20%3D%3E%20JSON.parse(line)).find(item%20%3D%3E%0A%20%20%20%20%20%20item.event%20%3D%3D%3D%20'message'%20%26%26%20item.message%20%3D%3D%3D%20message%20%26%26%20typeof%20item.id%20%3D%3D%3D%20'string')%3B%0A%20%20%20%20if%20(match)%20return%20match%3B%0A%20%20%7D%0A%20%20return%20null%3B%0A%7D%0A%0Afunction%20bindBookingDelivery(form%2C%20readBooking%2C%20onBooking%20%3D%20()%20%3D%3E%20%7B%7D%2C%20output%20%3D%20form)%20%7B%0A%20%20const%20send%20%3D%20form.querySelector('%5Bdata-send%5D')%3B%0A%20%20const%20state%20%3D%20output.querySelector('%5Bdata-delivery-state%5D')%3B%0A%20%20const%20result%20%3D%20output.querySelector('%5Bdata-delivery-result%5D')%3B%0A%20%20const%20paint%20%3D%20stepTrace(output.querySelector('%5Bdata-trace%5D'))%3B%0A%20%20const%20initialText%20%3D%20send.textContent%3B%0A%20%20let%20attempt%20%3D%20null%3B%0A%20%20let%20busy%20%3D%20false%3B%0A%20%20const%20idle%20%3D%20%5B%0A%20%20%20%20%7Btitle%3A'%D0%97%D0%B0%D1%8F%D0%B2%D0%BA%D0%B0'%2C%20status%3A'%D0%93%D0%BE%D1%82%D0%BE%D0%B2%D0%B0%20%D0%BA%20%D0%BE%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D0%BA%D0%B5'%2C%20detail%3A'%D0%98%D0%B7%20%D0%B2%D1%8B%D0%B1%D1%80%D0%B0%D0%BD%D0%BD%D1%8B%D1%85%20%D1%82%D0%B5%D0%BC%D1%8B%20%D0%B8%20%D0%B2%D1%80%D0%B5%D0%BC%D0%B5%D0%BD%D0%B8%20%D1%81%D0%BE%D0%B1%D0%B8%D1%80%D0%B0%D0%B5%D1%82%D1%81%D1%8F%20%D1%83%D1%87%D0%B5%D0%B1%D0%BD%D0%B0%D1%8F%20%D0%B7%D0%B0%D1%8F%D0%B2%D0%BA%D0%B0%20%D1%81%20%D0%BD%D0%BE%D0%BC%D0%B5%D1%80%D0%BE%D0%BC.'%7D%2C%0A%20%20%20%20%7Btitle%3A'%D0%9E%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D0%BA%D0%B0'%2C%20status%3A'%D0%9E%D0%B6%D0%B8%D0%B4%D0%B0%D0%B5%D1%82'%2C%20detail%3A'%D0%91%D1%80%D0%B0%D1%83%D0%B7%D0%B5%D1%80%20%D0%BE%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D0%BB%D1%8F%D0%B5%D1%82%20%D1%82%D0%B5%D0%BA%D1%81%D1%82%20%D0%B7%D0%B0%D1%8F%D0%B2%D0%BA%D0%B8%20%D0%B2%20%D0%BE%D1%82%D0%B4%D0%B5%D0%BB%D1%8C%D0%BD%D1%83%D1%8E%20%D0%BB%D0%B5%D0%BD%D1%82%D1%83%20ntfy.'%7D%2C%0A%20%20%20%20%7Btitle%3A'%D0%A0%D0%B5%D0%B7%D1%83%D0%BB%D1%8C%D1%82%D0%B0%D1%82'%2C%20status%3A'%D0%9E%D0%B6%D0%B8%D0%B4%D0%B0%D0%B5%D1%82'%2C%20detail%3A'%D0%9F%D0%BE%D1%81%D0%BB%D0%B5%20%D1%87%D1%82%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%BB%D0%B5%D0%BD%D1%82%D1%8B%20%D0%BF%D0%BE%D1%8F%D0%B2%D1%8F%D1%82%D1%81%D1%8F%20%D1%81%D0%BE%D0%BE%D0%B1%D1%89%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%81%20%D1%82%D0%B5%D0%BC%20%D0%B6%D0%B5%20%D0%BD%D0%BE%D0%BC%D0%B5%D1%80%D0%BE%D0%BC%20%D0%B8%20%D1%81%D1%81%D1%8B%D0%BB%D0%BA%D0%B0%20%D0%BD%D0%B0%20%D1%80%D0%B5%D0%B7%D1%83%D0%BB%D1%8C%D1%82%D0%B0%D1%82.'%7D%0A%20%20%5D%3B%0A%20%20paint(idle)%3B%0A%20%20form.addEventListener('submit'%2Casync%20event%20%3D%3E%20%7B%0A%20%20%20%20event.preventDefault()%3B%0A%20%20%20%20if%20(busy)%20return%3B%0A%20%20%20%20busy%20%3D%20true%3B%0A%20%20%20%20send.disabled%20%3D%20true%3B%0A%20%20%20%20const%20mustSend%20%3D%20!attempt%3B%0A%20%20%20%20if%20(mustSend)%20%7B%0A%20%20%20%20%20%20const%20booking%20%3D%20readBooking()%3B%0A%20%20%20%20%20%20const%20feed%20%3D%20'https%3A%2F%2Fntfy.sh%2Fmvp-okno-'%20%2B%20randomHex()%3B%0A%20%20%20%20%20%20attempt%20%3D%20%7Bbooking%2Cmessage%3AbookingMessage(booking)%2Cfeed%2Clookup%3Afeed%20%2B%20'%2Fjson%3Fpoll%3D1'%2Chttp%3Anull%7D%3B%0A%20%20%20%20%20%20onBooking(booking)%3B%0A%20%20%20%20%7D%0A%20%20%20%20const%20current%20%3D%20attempt%3B%0A%20%20%20%20const%20steps%20%3D%20%5B%0A%20%20%20%20%20%20%7Btitle%3A'%D0%97%D0%B0%D1%8F%D0%B2%D0%BA%D0%B0'%2Cstatus%3A'%D0%A1%D0%BE%D0%B1%D1%80%D0%B0%D0%BD%D0%B0'%2Cstate%3A'done'%2Cdetail%3A'%D0%A2%D0%B5%D0%BC%D0%B0%2C%20%D0%B4%D0%B0%D1%82%D0%B0%2C%20%D0%B2%D1%80%D0%B5%D0%BC%D1%8F%20%D0%B8%20%D0%BD%D0%BE%D0%BC%D0%B5%D1%80%20%D0%B2%D0%B7%D1%8F%D1%82%D1%8B%20%D0%B8%D0%B7%20%D1%84%D0%BE%D1%80%D0%BC%D1%8B.'%2Cdata%3AJSON.stringify(current.booking%2Cnull%2C2)%7D%2C%0A%20%20%20%20%20%20%7Btitle%3A'%D0%9E%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D0%BA%D0%B0'%2Cstatus%3AmustSend%20%3F%20'%D0%9E%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D0%BB%D1%8F%D0%B5%D0%BC'%20%3A%20'%D0%9F%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D1%8F%D0%B5%D0%BC'%2Cstate%3A'active'%2Cdetail%3A'%D0%A2%D0%B5%D0%BA%D1%81%D1%82%20%D0%B7%D0%B0%D1%8F%D0%B2%D0%BA%D0%B8%20%D0%BF%D0%B5%D1%80%D0%B5%D0%B4%D0%B0%D1%91%D1%82%D1%81%D1%8F%20%D0%BF%D0%BE%20HTTP%20%D0%B2%20%D0%BE%D1%82%D0%B4%D0%B5%D0%BB%D1%8C%D0%BD%D1%83%D1%8E%20%D0%BB%D0%B5%D0%BD%D1%82%D1%83.'%2Cmethod%3A'POST%20'%20%2B%20current.feed%2Cdata%3Acurrent.message%7D%2C%0A%20%20%20%20%20%20%7B...idle%5B2%5D%2Cmethod%3A'GET%20'%20%2B%20current.lookup%7D%0A%20%20%20%20%5D%3B%0A%20%20%20%20send.textContent%20%3D%20mustSend%20%3F%20'%D0%9E%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D0%BB%D1%8F%D0%B5%D0%BC%E2%80%A6'%20%3A%20'%D0%9F%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D1%8F%D0%B5%D0%BC%E2%80%A6'%3B%0A%20%20%20%20state.textContent%20%3D%20mustSend%20%3F%20'%D0%9E%D1%82%D0%BF%D1%80%D0%B0%D0%B2%D0%BB%D1%8F%D0%B5%D0%BC%20%D0%B7%D0%B0%D1%8F%D0%B2%D0%BA%D1%83%20%D0%B2%20ntfy.'%20%3A%20'%D0%A1%D0%B2%D0%B5%D1%80%D1%8F%D0%B5%D0%BC%20%D0%B7%D0%B0%D1%8F%D0%B2%D0%BA%D1%83%20%D0%B2%20%D0%BB%D0%B5%D0%BD%D1%82%D0%B5.'%3B%0A%20%20%20%20result.hidden%20%3D%20true%3B%0A%20%20%20%20paint(steps%2CmustSend%20%3F%201%20%3A%202)%3B%0A%20%20%20%20try%20%7B%0A%20%20%20%20%20%20if%20(mustSend)%20%7B%0A%20%20%20%20%20%20%20%20const%20response%20%3D%20await%20fetch(current.feed%20%2B%20'%3Fcache%3Dyes'%2C%7B%0A%20%20%20%20%20%20%20%20%20%20method%3A'POST'%2Cbody%3Acurrent.message%2Ccredentials%3A'omit'%2Csignal%3AAbortSignal.timeout(7000)%0A%20%20%20%20%20%20%20%20%7D)%3B%0A%20%20%20%20%20%20%20%20current.http%20%3D%20response.status%3B%0A%20%20%20%20%20%20%20%20if%20(!response.ok)%20%7B%0A%20%20%20%20%20%20%20%20%20%20if%20(response.status%20%3C%20500)%20attempt%20%3D%20null%3B%0A%20%20%20%20%20%20%20%20%20%20throw%20new%20Error('HTTP%20'%20%2B%20response.status)%3B%0A%20%20%20%20%20%20%20%20%7D%0A%20%20%20%20%20%20%7D%0A%20%20%20%20%20%20steps%5B1%5D.status%20%3D%20current.http%20%3F%20'HTTP%20'%20%2B%20current.http%20%3A%20'%D0%9F%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D1%8F%D0%B5%D0%BC%20%D0%BF%D0%BE%20%D0%BB%D0%B5%D0%BD%D1%82%D0%B5'%3B%0A%20%20%20%20%20%20steps%5B1%5D.state%20%3D%20current.http%20%3F%20'done'%20%3A%20'active'%3B%0A%20%20%20%20%20%20steps%5B2%5D.status%20%3D%20'%D0%98%D1%89%D0%B5%D0%BC%20%D0%B2%20%D0%BB%D0%B5%D0%BD%D1%82%D0%B5'%3B%0A%20%20%20%20%20%20steps%5B2%5D.state%20%3D%20'active'%3B%0A%20%20%20%20%20%20paint(steps%2C2)%3B%0A%20%20%20%20%20%20const%20receipt%20%3D%20await%20confirmNotification(current.lookup%2Ccurrent.message)%3B%0A%20%20%20%20%20%20if%20(!receipt)%20throw%20new%20Error('%D0%9D%D0%B5%D1%82%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B8%20%D1%81%20%D1%8D%D1%82%D0%B8%D0%BC%20%D0%BD%D0%BE%D0%BC%D0%B5%D1%80%D0%BE%D0%BC')%3B%0A%20%20%20%20%20%20steps%5B1%5D.state%20%3D%20'done'%3B%0A%20%20%20%20%20%20if%20(!current.http)%20steps%5B1%5D.status%20%3D%20'%D0%94%D0%BE%D1%81%D1%82%D0%B0%D0%B2%D0%BA%D0%B0%20%D0%BF%D0%BE%D0%B4%D1%82%D0%B2%D0%B5%D1%80%D0%B6%D0%B4%D0%B5%D0%BD%D0%B0'%3B%0A%20%20%20%20%20%20steps%5B2%5D.status%20%3D%20'%D0%9D%D0%BE%D0%BC%D0%B5%D1%80%20%D1%81%D0%BE%D0%B2%D0%BF%D0%B0%D0%BB'%3B%0A%20%20%20%20%20%20steps%5B2%5D.state%20%3D%20'done'%3B%0A%20%20%20%20%20%20steps%5B2%5D.data%20%3D%20JSON.stringify(%7Bid%3Areceipt.id%2Ctopic%3Areceipt.topic%2Cmessage%3Areceipt.message%7D%2Cnull%2C2)%3B%0A%20%20%20%20%20%20paint(steps%2C2)%3B%0A%20%20%20%20%20%20result.hidden%20%3D%20false%3B%0A%20%20%20%20%20%20output.querySelector('%5Bdata-delivery-info%5D').textContent%20%3D%20receipt.message%3B%0A%20%20%20%20%20%20output.querySelector('%5Bdata-delivery-link%5D').href%20%3D%20current.feed%3B%0A%20%20%20%20%20%20output.querySelector('%5Bdata-delivery-proof%5D').href%20%3D%20current.lookup%3B%0A%20%20%20%20%20%20state.textContent%20%3D%20'%D0%97%D0%B0%D1%8F%D0%B2%D0%BA%D0%B0%20%D0%BF%D0%BE%D1%8F%D0%B2%D0%B8%D0%BB%D0%B0%D1%81%D1%8C%20%D0%B2%20ntfy'%3B%0A%20%20%20%20%20%20attempt%20%3D%20null%3B%0A%20%20%20%20%7D%20catch%20(error)%20%7B%0A%20%20%20%20%20%20const%20last%20%3D%20current.http%20%26%26%20current.http%20%3E%3D%20400%20%3F%201%20%3A%202%3B%0A%20%20%20%20%20%20steps%5Blast%5D.status%20%3D%20current.http%20%26%26%20current.http%20%3E%3D%20400%20%3F%20'HTTP%20'%20%2B%20current.http%20%3A%20'%D0%9F%D0%BE%D0%BA%D0%B0%20%D0%B1%D0%B5%D0%B7%20%D0%BF%D0%BE%D0%B4%D1%82%D0%B2%D0%B5%D1%80%D0%B6%D0%B4%D0%B5%D0%BD%D0%B8%D1%8F'%3B%0A%20%20%20%20%20%20steps%5Blast%5D.state%20%3D%20'error'%3B%0A%20%20%20%20%20%20paint(steps%2Clast)%3B%0A%20%20%20%20%20%20state.textContent%20%3D%20attempt%20%3F%20'%D0%9D%D0%B0%D0%B6%D0%BC%D0%B8%D1%82%D0%B5%20%C2%AB%D0%9F%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%B8%D1%82%D1%8C%20%D0%B5%D1%89%D1%91%20%D1%80%D0%B0%D0%B7%C2%BB%2C%20%D1%87%D1%82%D0%BE%D0%B1%D1%8B%20%D0%BD%D0%B0%D0%B9%D1%82%D0%B8%20%D1%8D%D1%82%D1%83%20%D0%B6%D0%B5%20%D0%B7%D0%B0%D1%8F%D0%B2%D0%BA%D1%83.'%20%3A%20'%D0%A1%D0%B5%D1%80%D0%B2%D0%B8%D1%81%20%D0%BE%D1%82%D0%BA%D0%BB%D0%BE%D0%BD%D0%B8%D0%BB%20%D0%B7%D0%B0%D0%BF%D1%80%D0%BE%D1%81.%20%D0%9F%D0%BE%D0%BF%D1%80%D0%BE%D0%B1%D1%83%D0%B9%D1%82%D0%B5%20%D0%BF%D0%BE%D0%B7%D0%B6%D0%B5.'%3B%0A%20%20%20%20%7D%20finally%20%7B%0A%20%20%20%20%20%20busy%20%3D%20false%3B%0A%20%20%20%20%20%20send.disabled%20%3D%20false%3B%0A%20%20%20%20%20%20send.textContent%20%3D%20attempt%20%3F%20'%D0%9F%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%B8%D1%82%D1%8C%20%D0%B5%D1%89%D1%91%20%D1%80%D0%B0%D0%B7'%20%3A%20initialText%3B%0A%20%20%20%20%7D%0A%20%20%7D)%3B%0A%7D%0A%0Aconst%20form%20%3D%20document.getElementById('booking')%3B%0Aconst%20output%20%3D%20document.getElementById('destination')%3B%0Aconst%20date%20%3D%20document.getElementById('day')%3B%0Aconst%20tomorrow%20%3D%20nextMoscowDay()%3B%0Adate.dateTime%20%3D%20tomorrow%3B%0Adate.textContent%20%3D%20new%20Intl.DateTimeFormat('ru-RU'%2C%20%7B%0A%20%20weekday%3A'long'%2C%20day%3A'numeric'%2C%20month%3A'long'%2C%20timeZone%3A'Europe%2FMoscow'%0A%7D).format(new%20Date(tomorrow%20%2B%20'T12%3A00%3A00%2B03%3A00'))%3B%0A%0Afunction%20readBooking()%20%7B%0A%20%20const%20values%20%3D%20new%20FormData(form)%3B%0A%20%20return%20createBooking(values.get('subject')%2C%20values.get('time'))%3B%0A%7D%0A%0Afunction%20updateExports(booking)%20%7B%0A%20%20const%20fields%20%3D%20bookingData(booking)%3B%0A%20%20const%20guide%20%3D%20new%20URL('https%3A%2F%2Fjabrailkhalil.github.io%2Fhse-okno-mvp%2Fguide.html')%3B%0A%20%20guide.search%20%3D%20new%20URLSearchParams(%7Bbooking%3Abooking.id%2Csubject%3Abooking.subject%2Cday%3Abooking.day%2Ctime%3Abooking.time%7D)%3B%0A%20%20document.getElementById('web-guide').href%20%3D%20guide.href%3B%0A%20%20for%20(const%20link%20of%20document.querySelectorAll('%5Bdata-export%5D'))%20%7B%0A%20%20%20%20const%20service%20%3D%20link.dataset.export%3B%0A%20%20%20%20const%20event%20%3D%20%7Bevent_id%3Abooking.id%2C%20data%3Afields%5Bservice%5D%7D%3B%0A%20%20%20%20link.href%20%3D%20'data%3Aapplication%2Fjson%3Bcharset%3Dutf-8%2C'%20%2B%20encodeURIComponent(JSON.stringify(event%2C%20null%2C%202)%20%2B%20'%5Cn')%3B%0A%20%20%20%20link.download%20%3D%20'okno-'%20%2B%20service%20%2B%20'.json'%3B%0A%20%20%7D%0A%7D%0A%0Aconst%20sourceLink%20%3D%20new%20URL(location.href)%3B%0AsourceLink.hash%20%3D%20''%3B%0AsourceLink.search%20%3D%20''%3B%0Adocument.getElementById('download-source').href%20%3D%20sourceLink%3B%0AupdateExports(readBooking())%3B%0Aform.addEventListener('change'%2C%20()%20%3D%3E%20updateExports(readBooking()))%3B%0AbindBookingDelivery(form%2C%20readBooking%2C%20updateExports%2C%20output)%3B%0A%3C%2Fscript%3E%0A%3C%2Fbody%3E%0A%3C%2Fhtml%3E" download="okno-mvp.html">Скачать HTML примера</a>
+    </div>
+  </section>
+  <nav class="routes" id="routes" aria-label="Выбрать сервис"></nav>
+  <article id="standard-route" aria-labelledby="route-title">
+    <header class="route-heading">
+      <h2 id="route-title">Отправить сообщение в Telegram</h2>
+      <p id="route-use"></p>
+    </header>
+    <div class="jump">
+      <a href="#connect" data-jump>Веб-проверка своего скрипта ↓</a>
+      <a href="#make" data-jump>Собрать в Make ↓</a>
+    </div>
+    <p class="trace-intro">Нажмите на шаг, чтобы увидеть данные и действие.</p>
+    <div class="trace-box" id="guide-trace"></div>
+    <ol class="steps" id="steps"></ol>
+  </article>
+  <div class="lower" id="standard-guidance">
+    <section class="block" id="connect" aria-labelledby="connect-title">
+      <h2 id="connect-title">Проверьте свой скрипт в браузере</h2>
+      <ol>
+        <li>В Apps Script откройте «Развернуть» → «Новое развёртывание» → «Веб-приложение». Выполнение от своего имени, доступ «Все». Скопируйте URL <code>/exec</code>.</li>
+        <li>Возьмите <code>INTEGRATION_KEY</code> в свойствах скрипта после <code>testIntegration</code>. Вставьте адрес и ключ ниже.</li>
+      </ol>
+      <form id="web-test-form">
+        <div class="wire-fields">
+          <label>URL вашего Apps Script<input id="web-endpoint" type="url" required placeholder="https://script.google.com/…/exec" autocomplete="off"></label>
+          <label>INTEGRATION_KEY<input id="web-key" type="password" required autocomplete="off"></label>
+        </div>
+        <label>JSON заявки<textarea id="web-data" rows="5" spellcheck="false"></textarea></label>
+        <div class="row"><button id="web-send" class="pill primary" type="submit">Отправить из браузера</button><button id="web-native" class="pill" type="button" hidden>Открыть ответ во вкладке</button></div>
+        <p id="web-status" class="muted" role="status"></p>
+      </form>
+      <div class="trace-box" id="web-trace" hidden></div>
+      <div id="web-result" hidden><pre class="wire-receipt" id="web-receipt"></pre><a id="web-result-link" class="pill" target="_blank" rel="noopener">Открыть результат</a></div>
+      <p class="muted">Ключ отправляется только на URL вашего скрипта. В своём MVP храните его в серверных секретах.</p>
+      <div class="row files"><a class="pill" id="download-json" href="#" download>Скачать JSON</a><button class="pill" id="copy-prompt" type="button">Задание для ИИ в своём MVP</button></div>
+    </section>
+    <section class="block" id="make" aria-labelledby="make-title">
+      <h2 id="make-title">Соберите в Make</h2>
+      <ol>
+        <li>В Make откройте Scenarios → Create a new scenario. Добавьте Webhooks → Custom webhook. Укажите API Key authentication и сохраните адрес вебхука.</li>
+        <li id="make-map"></li>
+        <li>Нажмите Run once. В серверном действии продукта отправьте POST с примером JSON на адрес вебхука. Ключ передаётся в заголовке <code>x-make-apikey</code>. Сверьте результат в сервисе.</li>
+      </ol>
+      <div class="row">
+        <a class="pill primary" href="https://www.make.com/login" target="_blank" rel="noopener">Открыть Make ↗</a>
+        <a class="pill" href="https://apps.make.com/gateway#custom-webhook-module" target="_blank" rel="noopener">Настройка вебхука Make ↗</a>
+      </div>
+    </section>
+    <section class="block fit" aria-labelledby="homework-title">
+      <h2 id="homework-title">Покажите отправку и результат</h2>
+      <ol>
+        <li id="proof-action">Отправьте тестовую заявку из своего MVP.</li>
+        <li id="proof-result">Откройте выбранный сервис и покажите результат этой отправки.</li>
+      </ol>
+    </section>
+  </div>
+  <section class="block fit" id="reserve-panel" aria-labelledby="reserve-title" hidden>
+    <h2 id="reserve-title">Резерв · Уведомление в ntfy</h2>
+    <p>Запустите отправку. Нажмите на любой шаг, чтобы увидеть его данные.</p>
+    <form id="reserve-form">
+      <button type="submit" class="pill primary" data-send>Отправить учебную заявку</button>
+      <p class="muted" data-delivery-state role="status">После отправки здесь появится подтверждение из ntfy.</p>
+      <div class="trace-box" data-trace></div>
+      <div class="reserve-result" data-delivery-result hidden>
+        <pre data-delivery-info></pre>
+        <div class="row">
+          <a class="pill" data-delivery-link target="_blank" rel="noopener noreferrer">Открыть ленту ntfy</a>
+          <a class="pill" data-delivery-proof target="_blank" rel="noopener noreferrer">Ответ сервиса</a>
+        </div>
+      </div>
+    </form>
+    <p><strong>На проверке.</strong> Покажите отправку и заявку с тем же номером в ленте.</p>
+    <div class="row"><a class="pill" href="https://jabrailkhalil.github.io/hse-okno-mvp/" target="_blank" rel="noopener">Открыть MVP «Окно»</a></div>
+  </section>
+  <footer id="standard-links">
+    <a id="service-docs" href="https://core.telegram.org/bots/tutorial" target="_blank" rel="noopener">Документация сервиса ↗</a>
+    <a href="https://developers.google.com/apps-script/guides/web" target="_blank" rel="noopener">Развёртывание Apps Script ↗</a>
+    <a href="https://disk.360.yandex.ru/i/WOk6Cs1pXSnYFg" target="_blank" rel="noopener">Условия ДЗ 3 ↗</a>
+  </footer>
+</main>
+<div class="status" id="status" role="status" hidden></div>
+<noscript><p class="wrap">Откройте файл в браузере с JavaScript, чтобы выбрать маршрут и скачать шаблон.</p></noscript>
+<script type="application/json" id="kit-data">{"routes":[{"id":"sheets","tag":"Google Sheets","color":"sheets","action":"Записать заявку в таблицу","use":"Из формы бронирования в журнал заявок. Каждое отправленное событие добавляет одну строку.","properties":[["SHEET_ID","ID Google Таблицы между /d/ и /edit в её ссылке."],["SHEET_NAME","По желанию. По умолчанию появится вкладка «Заявки»."]],"prep":["Создайте пустую Google Таблицу под своим аккаунтом.","Скопируйте её ID в свойство SHEET_ID в Apps Script."],"expected":"На вкладке «Заявки» появится строка с event_id, датой, названием и комментарием. В ответе будет ссылка на строку.","verify":"Сверьте event_id и данные заявки. После отправки того же JSON в таблице должна остаться одна строка с этим ID.","fields":[["title","Название заявки"],["note","Комментарий, можно оставить пустым"]],"example":{"title":"Запись на консультацию","note":"Учебная заявка, нужна встреча на 30 минут"},"make":"Добавьте модуль Google Sheets для добавления строки. Свяжите столбец ID с event_id, название с data.title, комментарий с data.note.","docs":["https://developers.google.com/apps-script/reference/spreadsheet","Google Sheets в Apps Script"],"code":"function validate_(data) {\n  return {\n    title: text_(data.title, 'title', 120),\n    note: data.note === undefined || data.note === '' ? '' : text_(data.note, 'note', 2000)\n  };\n}\n\nfunction prepare_(data, properties, eventId) {\n  const book = SpreadsheetApp.openById(setting_(properties, 'SHEET_ID'));\n  const name = properties.getProperty('SHEET_NAME') || 'Заявки';\n  const columns = ['event_id', 'Получено', 'Название', 'Комментарий'];\n  const existing = book.getSheetByName(name);\n  if (existing && existing.getLastRow()) {\n    const header = existing.getRange(1, 1, 1, columns.length).getValues()[0];\n    if (header.some((value, index) => value !== columns[index])) {\n      throw new TemplateError('CONFIG', 'Укажите пустую вкладку в SHEET_NAME или оставьте заголовки шаблона.');\n    }\n  }\n  return function () {\n    const sheet = existing || book.insertSheet(name);\n    if (!sheet.getLastRow()) sheet.appendRow(columns);\n    sheet.appendRow([plain_(eventId), new Date(), plain_(data.title), plain_(data.note)]);\n    SpreadsheetApp.flush();\n    const row = sheet.getLastRow();\n    return {row: row, url: book.getUrl() + '#gid=' + sheet.getSheetId() + '&range=A' + row};\n  };\n}\n\nfunction plain_(value) {\n  return /^[\\s\\u200B\\uFEFF]*[=+\\-@]/.test(value) ? \"'\" + value : value;\n}"},{"id":"telegram","tag":"Telegram","color":"telegram","action":"Прислать уведомление в Telegram","use":"Из готовой заявки, записи или заказа в личный чат вашей команды с ботом.","properties":[["TG_BOT_TOKEN","Токен нового бота от @BotFather."],["TG_CHAT_ID","ID чата, куда шаблон отправляет уведомления."]],"prep":["Создайте бота через @BotFather командой /newbot. Откройте личный чат с ботом и отправьте /start.","После вставки кода добавьте TG_BOT_TOKEN, выполните findTelegramChats в редакторе и перенесите ID из журнала в TG_CHAT_ID. Если журнал пуст, снова отправьте /start боту."],"expected":"Бот отправит текст и event_id в выбранный чат. В JSON будет message_id.","verify":"Сверьте текст уведомления и ID. Повтор того же события не должен прислать второе сообщение.","fields":[["text","Текст уведомления, до 3 800 символов"]],"example":{"text":"Поступила новая заявка на консультацию."},"make":"В модуле Telegram Bot для отправки сообщения подключите нового бота по токену. Укажите Chat ID из шага 4, в текст подставьте data.text и event_id.","docs":["https://core.telegram.org/bots/api#sendmessage","Telegram Bot API"],"code":"function validate_(data) {\n  return {text: text_(data.text, 'text', 3800)};\n}\n\nfunction prepare_(data, properties, eventId) {\n  const token = telegramToken_(properties);\n  const chatId = setting_(properties, 'TG_CHAT_ID');\n  if (!/^-?[1-9]\\d{0,19}$/.test(chatId)) {\n    throw new TemplateError('CONFIG', 'TG_CHAT_ID должен быть числовым ID чата.');\n  }\n  return function () {\n    const message = telegram_(token, 'sendMessage', {chat_id: chatId, text: data.text + '\\nID ' + eventId});\n    return {message_id: message.message_id};\n  };\n}\n\n// Выполните в редакторе после /start вашему новому боту. Журнал покажет только ID личных чатов.\nfunction findTelegramChats() {\n  const token = telegramToken_(PropertiesService.getScriptProperties());\n  const updates = telegram_(token, 'getUpdates', {limit: 100, timeout: 0, allowed_updates: ['message']});\n  const ids = updates.filter(function (update) {\n    return update.message && update.message.chat.type === 'private';\n  }).map(function (update) {\n    return String(update.message.chat.id);\n  });\n  const result = Array.from(new Set(ids));\n  Logger.log(result.length ? 'Личные чаты: ' + result.join(', ') : 'Отправьте /start в личный чат с ботом и запустите ещё раз.');\n}\n\nfunction telegramToken_(properties) {\n  const token = setting_(properties, 'TG_BOT_TOKEN');\n  if (!/^\\d{6,20}:[A-Za-z0-9_-]{20,128}$/.test(token)) {\n    throw new TemplateError('CONFIG', 'Проверьте TG_BOT_TOKEN в свойствах скрипта.');\n  }\n  return token;\n}\n\nfunction telegram_(token, method, data) {\n  const response = UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/' + method, {\n    method: 'post',\n    contentType: 'application/json',\n    payload: JSON.stringify(data),\n    muteHttpExceptions: true,\n    followRedirects: false\n  });\n  const status = response.getResponseCode();\n  let body;\n  try {\n    body = JSON.parse(response.getContentText());\n  } catch (error) {\n    throw new TemplateError('UPSTREAM', 'От Telegram пришёл неожиданный ответ.');\n  }\n  if (body && body.ok === true && status >= 200 && status \u003c 300) return body.result;\n  if (body && body.ok === false && status >= 400 && status \u003c 500) {\n    throw new TemplateError('REJECTED', 'Telegram отклонил запрос. Проверьте токен, ID и /start. HTTP ' + status + '.');\n  }\n  throw new TemplateError('UPSTREAM', 'Не получилось подтвердить результат в Telegram.');\n}"},{"id":"docs","tag":"Google Docs","color":"docs","action":"Создать документ по итогам действия","use":"Из ответа формы или анкеты в документ, например в бриф, протокол или отчёт.","properties":[],"prep":["Документ создаётся в Google Диске владельца скрипта. Укажите своё название и содержимое в полях запроса."],"expected":"Появится новый документ с названием и текстом из запроса. В ответе будет его URL.","verify":"Откройте ссылку и сравните текст. При повторе сохранится та же ссылка.","fields":[["title","Заголовок документа"],["body","Текст документа, переносы строк передаются как \\n"]],"example":{"title":"Бриф на консультацию","body":"Задача: собрать первую версию продукта.\nРезультат встречи: выбрать один сценарий для проверки."},"make":"Добавьте модуль Google Docs для создания документа. Название возьмите из data.title, текст из data.body. Добавьте event_id к названию, чтобы проверить повтор.","docs":["https://developers.google.com/apps-script/reference/document","Google Docs в Apps Script"],"code":"function validate_(data) {\n  return {title: text_(data.title, 'title', 120), body: text_(data.body, 'body', 12000)};\n}\n\nfunction prepare_(data, properties, eventId) {\n  return function () {\n    const document = DocumentApp.create(label_(data.title, eventId));\n    const body = document.getBody();\n    body.appendParagraph(data.title).setHeading(DocumentApp.ParagraphHeading.TITLE);\n    body.appendParagraph(data.body);\n    const result = {document_id: document.getId(), url: document.getUrl()};\n    document.saveAndClose();\n    return result;\n  };\n}"},{"id":"drive","tag":"Google Drive","color":"drive","action":"Сохранить файл в отдельную папку","use":"Из загрузки в MVP на Google Диск. Пример подходит для маленького отчёта, снимка экрана или файла для команды.","properties":[["DRIVE_FOLDER_ID","ID своей папки после /folders/ в ссылке Google Диска."]],"prep":["Создайте тестовую папку на Google Диске и укажите её ID в DRIVE_FOLDER_ID."],"expected":"В папке появится файл. В ответе будет file_id и ссылка для аккаунтов с доступом.","verify":"Откройте скачанный результат и сравните содержимое с исходным. У повтора должен совпасть file_id.","fields":[["file_name","Имя файла с расширением"],["file_base64","Содержимое до 256 КБ, закодированное в Base64"]],"example":{"file_name":"MVP-demo.txt","file_base64":"TVZQIGludGVncmF0aW9uIHRlc3QK"},"make":"Добавьте модуль Google Drive для загрузки файла в свою папку. Передайте имя из data.file_name, содержимое Base64 преобразуйте в двоичные данные функцией toBinary(data.file_base64; base64).","docs":["https://developers.google.com/apps-script/reference/drive/folder#createfileblob","Google Drive в Apps Script"],"code":"const MAX_FILE_BYTES = 256 * 1024;\nconst FILE_TYPES = {\n  txt: 'text/plain',\n  csv: 'text/csv',\n  pdf: 'application/pdf',\n  png: 'image/png',\n  jpg: 'image/jpeg',\n  jpeg: 'image/jpeg'\n};\n\nfunction validate_(data) {\n  const name = text_(data.file_name, 'file_name', 100);\n  const match = name.match(/\\.([a-zA-Z0-9]+)$/);\n  const extension = match ? match[1].toLowerCase() : '';\n  if (/[\\\\/\\x00-\\x1f]/.test(name) || !Object.prototype.hasOwnProperty.call(FILE_TYPES, extension)) {\n    throw new TemplateError('INVALID_INPUT', 'Выберите файл TXT, CSV, PDF, PNG или JPEG.');\n  }\n  const encoded = data.file_base64;\n  if (typeof encoded !== 'string' || encoded.length === 0 || encoded.length > Math.ceil(MAX_FILE_BYTES / 3) * 4 ||\n      encoded.length % 4 !== 0 || !/^[a-zA-Z0-9+/]+={0,2}$/.test(encoded)) {\n    throw new TemplateError('INVALID_INPUT', 'В file_base64 нужны данные в Base64 без префикса, файл до 256 КБ.');\n  }\n  const bytes = Utilities.base64Decode(encoded);\n  if (!bytes.length || bytes.length > MAX_FILE_BYTES) {\n    throw new TemplateError('INVALID_INPUT', 'Размер файла должен быть от 1 байта до 256 КБ.');\n  }\n  return {file_name: name, file_base64: Utilities.base64Encode(bytes), extension: extension};\n}\n\nfunction prepare_(data, properties, eventId) {\n  const folder = DriveApp.getFolderById(setting_(properties, 'DRIVE_FOLDER_ID'));\n  const position = data.file_name.lastIndexOf('.');\n  const extension = data.file_name.slice(position);\n  const filename = label_(data.file_name.slice(0, position), eventId) + extension;\n  const bytes = Utilities.base64Decode(data.file_base64);\n  const blob = Utilities.newBlob(bytes, FILE_TYPES[data.extension], filename);\n  return function () {\n    const file = folder.createFile(blob);\n    return {file_id: file.getId(), url: file.getUrl()};\n  };\n}"},{"id":"calendar","tag":"Google Calendar","color":"calendar","action":"Создать встречу из записи","use":"Из бронирования в календарь команды. Название, начало и длительность приходят из MVP.","properties":[["CALENDAR_ID","ID тестового календаря из раздела «Интеграция календаря» в его настройках."]],"prep":["Создайте тестовый календарь. Откройте его настройки, скопируйте ID в разделе «Интеграция календаря» и укажите CALENDAR_ID."],"expected":"Появится встреча заданной длительности без приглашений. В ответе будет event_id Google Calendar, время начала и ссылка на день.","verify":"Сверьте время в своём часовом поясе. При повторе запроса ID встречи должен совпасть.","fields":[["title","Название встречи"],["starts_at","Дата и время ISO 8601 с часовым поясом"],["duration_min","Целое число минут от 5 до 240"]],"example":{"title":"Разбор MVP","starts_at":"__TOMORROW_MOSCOW__","duration_min":30},"make":"Добавьте Google Calendar для создания события в тестовом календаре. Возьмите data.title, начало data.starts_at, конец вычислите из начала и data.duration_min.","docs":["https://developers.google.com/apps-script/reference/calendar","Google Calendar в Apps Script"],"code":"function validate_(data) {\n  const title = text_(data.title, 'title', 120);\n  const value = typeof data.starts_at === 'string' ? data.starts_at : '';\n  const parts = value.match(/^(\\d{4})-(\\d{2})-(\\d{2})T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:Z|[+-](?:0\\d|1[0-4]):[0-5]\\d)$/);\n  if (!parts) throw new TemplateError('INVALID_INPUT', 'Укажите starts_at с датой, временем и поясом, например 2026-12-05T18:00:00+03:00.');\n  const day = new Date(Date.UTC(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])));\n  if (day.toISOString().slice(0, 10) !== value.slice(0, 10) || !Number.isFinite(Date.parse(value))) {\n    throw new TemplateError('INVALID_INPUT', 'Проверьте дату и часовой пояс в starts_at.');\n  }\n  const duration = data.duration_min;\n  if (!Number.isInteger(duration) || duration \u003c 5 || duration > 240) {\n    throw new TemplateError('INVALID_INPUT', 'Укажите duration_min целым числом от 5 до 240.');\n  }\n  return {title: title, starts_at: new Date(value).toISOString(), duration_min: duration};\n}\n\nfunction prepare_(data, properties, eventId) {\n  const calendar = CalendarApp.getCalendarById(setting_(properties, 'CALENDAR_ID'));\n  if (!calendar) throw new TemplateError('CONFIG', 'Календарь с этим CALENDAR_ID недоступен.');\n  const startsAt = new Date(data.starts_at);\n  const endsAt = new Date(startsAt.getTime() + data.duration_min * 60000);\n  const day = Utilities.formatDate(startsAt, calendar.getTimeZone(), 'yyyy/MM/dd');\n  return function () {\n    const event = calendar.createEvent(label_(data.title, eventId), startsAt, endsAt);\n    return {\n      calendar_event_id: event.getId(),\n      starts_at: startsAt.toISOString(),\n      ends_at: endsAt.toISOString(),\n      url: 'https://calendar.google.com/calendar/r/day/' + day\n    };\n  };\n}"},{"id":"slides","tag":"Google Slides","color":"slides","action":"Собрать слайды из тезисов","use":"Из карточки проекта, учебного отчёта или итогов консультации в короткую презентацию.","properties":[],"prep":["Презентация создаётся в Google Диске владельца скрипта. В запрос передаются название и список тезисов."],"expected":"Создастся обложка и по одному слайду на каждый тезис. В ответе будет ссылка и число слайдов.","verify":"Сверьте порядок тезисов и количество страниц. При повторе ссылка на презентацию должна совпасть.","fields":[["title","Название на обложке"],["points","Массив из 1–5 коротких строк"]],"example":{"title":"Запись на консультацию","points":["Пользователь выбирает время","В календаре появляется встреча","Команда получает уведомление"]},"make":"Для брендированной презентации подготовьте шаблон в Google Slides и используйте модуль создания презентации из шаблона. Для отдельного слайда на каждый элемент data.points подойдёт скрипт из комплекта.","docs":["https://developers.google.com/apps-script/reference/slides","Google Slides в Apps Script"],"code":"function validate_(data) {\n  const title = text_(data.title, 'title', 120);\n  if (!Array.isArray(data.points) || data.points.length \u003c 1 || data.points.length > 5) {\n    throw new TemplateError('INVALID_INPUT', 'Передайте в points массив из 1–5 тезисов.');\n  }\n  const points = data.points.map(function (point) { return text_(point, 'points', 160); });\n  return {title: title, points: points};\n}\n\nfunction prepare_(data, properties, eventId) {\n  return function () {\n    const deck = SlidesApp.create(label_(data.title, eventId));\n    const previous = deck.getSlides();\n    const width = deck.getPageWidth();\n    const height = deck.getPageHeight();\n    [data.title].concat(data.points).forEach(function (text, index) {\n      const slide = deck.appendSlide(SlidesApp.PredefinedLayout.BLANK);\n      const box = slide.insertTextBox(text, width * 0.08, height * 0.24, width * 0.84, height * 0.62);\n      box.getText().getTextStyle().setFontSize(index === 0 ? 34 : 24);\n    });\n    previous.forEach(function (slide) { slide.remove(); });\n    const result = {presentation_id: deck.getId(), slides: data.points.length + 1, url: deck.getUrl()};\n    deck.saveAndClose();\n    return result;\n  };\n}"}],"base":"// Семинар 05. Один скрипт на один сервис. Весь код вставляется в Code.gs.\nconst SERVICE = __SERVICE__;\nconst AUTH_PROPERTY = 'INTEGRATION_KEY';\nconst EVENT_PREFIX = 'event.';\nconst MAX_REQUEST_CHARS = 360000;\n\nfunction doGet() {\n  return json_({ok: true, service: SERVICE});\n}\n\nfunction doPost(event) {\n  const raw = event && event.postData && event.postData.contents;\n  if (typeof raw !== 'string' || raw.length > MAX_REQUEST_CHARS) {\n    return json_(problem_('INVALID_BODY', 'Пришлите JSON в теле POST, до 360 000 символов.'));\n  }\n  let body;\n  try {\n    body = JSON.parse(raw);\n  } catch (error) {\n    return json_(problem_('INVALID_JSON', 'Тело запроса должно быть валидным JSON.'));\n  }\n  return json_(deliver_(body));\n}\n\n// Запустите в редакторе, чтобы проверить доступ к своему сервису до публикации.\nfunction testIntegration() {\n  const properties = PropertiesService.getScriptProperties();\n  let key = properties.getProperty(AUTH_PROPERTY);\n  if (!key) {\n    const lock = LockService.getScriptLock();\n    if (!lock.tryLock(10000)) {\n      Logger.log('Проект занят. Нажмите «Выполнить» ещё раз.');\n      return;\n    }\n    try {\n      key = properties.getProperty(AUTH_PROPERTY);\n      if (!key) {\n        key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');\n        properties.setProperty(AUTH_PROPERTY, key);\n      }\n    } finally {\n      lock.releaseLock();\n    }\n  }\n  if (!validKey_(key)) {\n    Logger.log('Проверьте INTEGRATION_KEY. Нужен ключ из 32–128 допустимых символов.');\n    return;\n  }\n  const result = deliver_({\n    key: key,\n    event_id: 'test-' + SERVICE + '-' + Utilities.getUuid().slice(0, 12),\n    data: exampleData_()\n  });\n  Logger.log(JSON.stringify(result));\n}\n\nfunction deliver_(body) {\n  const properties = PropertiesService.getScriptProperties();\n  const storedKey = properties.getProperty(AUTH_PROPERTY);\n  if (!object_(body) || !validKey_(storedKey) || !sameKey_(storedKey, body.key)) {\n    return problem_('UNAUTHORIZED', 'Проверьте ключ интеграции.');\n  }\n  const eventId = body.event_id;\n  if (typeof eventId !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,79}$/.test(eventId)) {\n    return problem_('INVALID_EVENT_ID', 'Укажите event_id, до 80 символов. Подойдут латиница, цифры, точка, дефис, двоеточие и подчёркивание.');\n  }\n  if (!object_(body.data)) return problem_('INVALID_INPUT', 'В data должен быть объект с полями сервиса.');\n  let data;\n  try {\n    data = validate_(body.data);\n  } catch (error) {\n    return error instanceof TemplateError\n      ? problem_(error.code, error.message, eventId)\n      : problem_('INVALID_INPUT', 'Проверьте поля и формат data.', eventId);\n  }\n  const lock = LockService.getScriptLock();\n  if (!lock.tryLock(10000)) return problem_('BUSY', 'Повторите запрос с тем же event_id.', eventId);\n  try {\n    return processEvent_(properties, eventId, data);\n  } catch (error) {\n    return problem_('JOURNAL_UNAVAILABLE', 'Журнал недоступен. Повторите с тем же event_id.', eventId);\n  } finally {\n    lock.releaseLock();\n  }\n}\n\nfunction processEvent_(properties, eventId, data) {\n  const property = EVENT_PREFIX + eventId;\n  const fingerprint = hash_(JSON.stringify(data));\n  const saved = properties.getProperty(property);\n  if (saved) {\n    const existing = JSON.parse(saved);\n    if (existing.fingerprint !== fingerprint) {\n      return problem_('EVENT_ID_CONFLICT', 'Этот event_id уже относится к другим данным.', eventId);\n    }\n    if (existing.state === 'done') return success_(eventId, existing.result, true);\n    return problem_('OUTCOME_UNKNOWN', 'Проверьте сервис по event_id. Первая попытка могла выполнить действие.', eventId);\n  }\n\n  let apply;\n  try {\n    apply = prepare_(data, properties, eventId);\n  } catch (error) {\n    return error instanceof TemplateError\n      ? problem_(error.code, error.message, eventId)\n      : problem_('SERVICE_ACCESS', 'Проверьте права подключения и ID ресурса.', eventId);\n  }\n\n  // Сначала записываем событие. После неопределённого сбоя повтор не создаст копию.\n  properties.setProperty(property, JSON.stringify({state: 'pending', fingerprint: fingerprint}));\n  try {\n    const result = apply();\n    properties.setProperty(property, JSON.stringify({state: 'done', fingerprint: fingerprint, result: result}));\n    return success_(eventId, result, false);\n  } catch (error) {\n    if (error instanceof TemplateError && error.code === 'REJECTED') {\n      properties.deleteProperty(property);\n      return problem_(error.code, error.message, eventId);\n    }\n    return problem_('OUTCOME_UNKNOWN', 'Проверьте сервис по event_id. Действие могло выполниться.', eventId);\n  }\n}\n\nfunction json_(value) {\n  return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);\n}\n\nfunction success_(eventId, result, duplicate) {\n  return {ok: true, event_id: eventId, duplicate: duplicate, result: result};\n}\n\nfunction problem_(code, message, eventId) {\n  const output = {ok: false, code: code, message: message};\n  if (eventId) output.event_id = eventId;\n  return output;\n}\n\nclass TemplateError extends Error {\n  constructor(code, message) {\n    super(message);\n    this.code = code;\n  }\n}\n\nfunction object_(value) {\n  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);\n}\n\nfunction text_(value, field, limit) {\n  if (typeof value !== 'string' || !value.trim() || value.length > limit) {\n    throw new TemplateError('INVALID_INPUT', 'Заполните поле ' + field + ', от 1 до ' + limit + ' символов.');\n  }\n  return value.trim();\n}\n\nfunction setting_(properties, name) {\n  const value = properties.getProperty(name);\n  if (!value || !value.trim()) throw new TemplateError('CONFIG', 'Добавьте свойство скрипта ' + name + '.');\n  return value.trim();\n}\n\nfunction validKey_(value) {\n  return typeof value === 'string' && /^[a-zA-Z0-9._~-]{32,128}$/.test(value);\n}\n\nfunction sameKey_(expected, actual) {\n  if (!validKey_(actual) || expected.length !== actual.length) return false;\n  let difference = 0;\n  for (let index = 0; index \u003c expected.length; index += 1) {\n    difference |= expected.charCodeAt(index) ^ actual.charCodeAt(index);\n  }\n  return difference === 0;\n}\n\nfunction hash_(value) {\n  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value, Utilities.Charset.UTF_8);\n  return Utilities.base64EncodeWebSafe(digest);\n}\n\nfunction label_(title, eventId) {\n  return title + ' [MVP ' + eventId + ']';\n}\n","client":"// Серверный клиент для Apps Script и Make. Node.js 22+.\nimport { readFile } from 'node:fs/promises';\nimport { pathToFileURL } from 'node:url';\nimport { resolve } from 'node:path';\n\nexport async function sendIntegration(event, options = {}) {\n  const {\n    url = process.env.INTEGRATION_URL,\n    key = process.env.INTEGRATION_KEY,\n    timeoutMs = 45000\n  } = options;\n  const endpoint = getEndpoint(url);\n  if (typeof key !== 'string' || !/^[a-zA-Z0-9._~-]{32,128}$/.test(key)) {\n    throw new Error('В INTEGRATION_KEY укажите ключ из комплекта, от 32 до 128 символов.');\n  }\n  if (!event || !isEventId(event.event_id) || !isObject(event.data)) {\n    throw new Error('Передайте event_id и объект data. Для повтора сохраните исходный event_id.');\n  }\n\n  const signal = AbortSignal.timeout(timeoutMs);\n  const headers = { 'content-type': 'application/json' };\n  const body = { event_id: event.event_id, data: event.data };\n  if (endpoint.type === 'apps-script') {\n    body.key = key;\n  } else {\n    headers['x-make-apikey'] = key;\n  }\n\n  let response = await fetch(endpoint.url, {\n    method: 'POST',\n    headers,\n    body: JSON.stringify(body),\n    signal,\n    redirect: 'manual'\n  });\n  // ContentService отдаёт JSON на отдельном адресе Google, второй запрос читает только ответ.\n  if (endpoint.type === 'apps-script' && [301, 302, 303].includes(response.status)) {\n    const location = response.headers.get('location');\n    if (!location) throw new Error('Google вернул перенаправление без адреса.');\n    const resultUrl = new URL(location, endpoint.url);\n    if (resultUrl.protocol !== 'https:' || resultUrl.hostname !== 'script.googleusercontent.com' ||\n        resultUrl.port || resultUrl.username || resultUrl.password || resultUrl.pathname !== '/macros/echo') {\n      throw new Error('Google не вернул JSON. Проверьте адрес /exec и доступ к веб-приложению.');\n    }\n    response = await fetch(resultUrl, { signal, redirect: 'error' });\n  }\n  if (!response.ok) throw new Error('Интеграция ответила HTTP ' + response.status + '.');\n\n  const text = await response.text();\n  if (endpoint.type === 'make' && text.trim().toLowerCase() === 'accepted') {\n    return { ok: true, event_id: event.event_id, status: 'accepted' };\n  }\n  let payload;\n  try {\n    payload = JSON.parse(text);\n  } catch (error) {\n    throw new Error('Интеграция вернула ответ в другом формате. Ожидается JSON.');\n  }\n  if (!isObject(payload) || typeof payload.ok !== 'boolean') {\n    throw new Error('В ответе интеграции отсутствует поле ok.');\n  }\n  if (!payload.ok) {\n    const error = new Error(payload.message || 'Действие не подтверждено.');\n    error.code = payload.code;\n    throw error;\n  }\n  return payload;\n}\n\nfunction getEndpoint(value) {\n  let url;\n  try {\n    url = new URL(value);\n  } catch (error) {\n    throw new Error('В INTEGRATION_URL укажите адрес собственного Apps Script /exec или webhook Make.');\n  }\n  if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash) {\n    throw new Error('Укажите HTTPS-адрес вебхука как есть, без ключей и параметров.');\n  }\n  const appsScriptPath = /^\\/(?:a\\/macros\\/[^/]+\\/s\\/|macros\\/(?:u\\/\\d+\\/)?s\\/)[A-Za-z0-9_-]+\\/exec$/;\n  if (url.hostname === 'script.google.com' && appsScriptPath.test(url.pathname)) {\n    return { type: 'apps-script', url };\n  }\n  if ((/^hook(?:\\.[a-z0-9-]+)?\\.make\\.com$/.test(url.hostname) || url.hostname === 'hook.integromat.com')\n      && /^\\/[a-zA-Z0-9_-]+$/.test(url.pathname)) {\n    return { type: 'make', url };\n  }\n  throw new Error('Поддерживаются URL опубликованного Apps Script /exec и Custom webhook Make.');\n}\n\nfunction isEventId(value) {\n  return typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,79}$/.test(value);\n}\n\nfunction isObject(value) {\n  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);\n}\n\nif (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {\n  const example = process.argv[2];\n  try {\n    if (!example || process.argv[3]) throw new Error('Запуск: node --env-file=.env integration-client.mjs пример.json');\n    const event = JSON.parse(await readFile(example, 'utf8'));\n    const output = await sendIntegration(event);\n    console.log(JSON.stringify(output, null, 2));\n    if (output.status === 'accepted') console.log('Make принял запрос. Проверьте созданный объект в целевом сервисе.');\n  } catch (error) {\n    const code = error.code ? error.code + ' ' : '';\n    console.error(code + error.message);\n    process.exitCode = 1;\n  }\n}\n"}</script>
+<script>
+
+  'use strict';
+  const kit = JSON.parse(document.getElementById('kit-data').textContent);
+  kit.base = kit.base.replace('const raw = event && event.postData && event.postData.contents;', "const isForm = event && event.postData && String(event.postData.type || '').indexOf('application/x-www-form-urlencoded') === 0;\n" + "  const raw = isForm ? (event.parameter || {}).payload : event && event.postData && event.postData.contents;");
+  const routes = new Map(kit.routes.map(route => [route.id, route]));
+  const order = ['telegram', 'sheets', 'drive', 'calendar', 'docs', 'slides', 'reserve'];
+  const reserve = {id:'reserve'};
+  const labels = {
+    telegram: 'Telegram',
+    sheets: 'Google Sheets',
+    drive: 'Google Drive',
+    calendar: 'Google Calendar',
+    docs: 'Google Docs',
+    slides: 'Google Slides',
+    reserve: 'Резерв'
+  };
+  const page = {
+    newScript: 'https://script.google.com/create',
+    scripts: 'https://script.google.com/home',
+    drive: 'https://drive.google.com/drive/my-drive',
+    telegram: 'https://web.telegram.org/',
+    calendar: 'https://calendar.google.com/calendar/'
+  };
+  const byId = id => document.getElementById(id);
+  const nav = byId('routes');
+  const status = byId('status');
+  let active;
+  let hideStatus;
+  const exampleSession = Date.now().toString(36);
+
+  const proof = {
+    telegram: [
+      'Создайте тестовую заявку в своём MVP.',
+      'Откройте чат, который подключили, и покажите новое сообщение об этой заявке.'
+    ],
+    sheets: [
+      'Отправьте из MVP заявку с заметным названием, например «Тестовая заявка».',
+      'Откройте таблицу, которую подключили, и покажите новую строку с этим названием.'
+    ],
+    drive: [
+      'Отправьте из MVP учебный файл, например «Тестовый отчёт.txt».',
+      'Откройте папку на Google Диске, которую указали, и покажите, что в ней появился этот файл.'
+    ],
+    calendar: [
+      'Создайте запись на встречу через свой MVP.',
+      'Откройте подключённый календарь и покажите встречу с тем же названием и временем.'
+    ],
+    docs: [
+      'Отправьте через MVP данные для документа, например короткий бриф.',
+      'Откройте созданный Google Документ и покажите, что в него попал этот текст.'
+    ],
+    slides: [
+      'Отправьте через MVP название и тезисы презентации.',
+      'Откройте готовую презентацию в Google Slides и покажите, что в ней появились эти тезисы.'
+    ]
+  };
+
+  const startSteps = {
+    telegram: [
+      {
+        title: 'Создайте бота',
+        text: [
+          'В @BotFather нажмите «Старт» и отправьте /newbot. Введите название и username, который заканчивается на bot.',
+          'В ответе будут ссылка на нового бота и токен. Токен понадобится на шаге 4.'
+        ],
+        actions: [() => link('Открыть BotFather ↗', 'https://t.me/BotFather', true)]
+      },
+      {
+        title: 'Запустите чат с ботом',
+        text: ['Нажмите ссылку t.me/имя_бота из ответа BotFather. В личном чате с новым ботом нажмите «Старт» или отправьте /start.'],
+        actions: [() => link('Открыть Telegram Web ↗', page.telegram)]
+      }
+    ],
+    sheets: [{
+      title: 'Создайте таблицу',
+      text: ['В новой таблице дайте файлу имя «Заявки MVP». Скопируйте из адреса часть между /d/ и /edit. Это ID таблицы.'],
+      actions: [() => link('Создать Google Таблицу ↗', 'https://docs.google.com/spreadsheets/create', true)]
+    }],
+    drive: [{
+      title: 'Создайте отдельную папку',
+      text: ['На Диске нажмите «Создать» → «Новая папка». Откройте папку и скопируйте часть адреса после /folders/ до знака ?, если он есть.'],
+      actions: [() => link('Открыть Google Диск ↗', page.drive, true)]
+    }],
+    calendar: [{
+      title: 'Создайте тестовый календарь',
+      text: [
+        'Введите название «Встречи MVP» и нажмите «Создать календарь».',
+        'В настройках слева откройте этот календарь → «Интеграция календаря». Скопируйте «Идентификатор календаря».'
+      ],
+      actions: [() => link('Создать календарь ↗', 'https://calendar.google.com/calendar/r/settings/createcalendar', true)]
+    }],
+    docs: [],
+    slides: []
+  };
+
+  const settings = {
+    telegram: {
+      title: 'Соедините скрипт с вашим чатом',
+      text: [
+        'Слева нажмите шестерёнку → «Свойства скрипта» → «Добавить свойство». Имя TG_BOT_TOKEN, значение из BotFather. Сохраните.',
+        'Вернитесь в редактор. Выберите findTelegramChats и нажмите «Выполнить». При первом запуске Google попросит доступ для вашего проекта.',
+        'В «Журнале выполнения» найдите ID своего личного чата. Добавьте его в свойства проекта под именем TG_CHAT_ID. Если журнал пуст, снова отправьте /start новому боту.'
+      ],
+      actions: [() => link('Мои проекты Apps Script ↗', page.scripts)]
+    },
+    sheets: {
+      title: 'Укажите таблицу',
+      text: [setting('SHEET_ID', 'ID таблицы из первого шага')]
+    },
+    drive: {
+      title: 'Укажите папку',
+      text: [setting('DRIVE_FOLDER_ID', 'ID папки из первого шага')]
+    },
+    calendar: {
+      title: 'Укажите календарь',
+      text: [setting('CALENDAR_ID', 'идентификатор календаря из первого шага')]
+    }
+  };
+
+  const result = {
+    telegram: {
+      text: 'Откройте чат с вашим ботом. Должно прийти сообщение «Поступила новая заявка на консультацию» с ID теста.',
+      action: ['Открыть Telegram Web ↗', page.telegram]
+    },
+    sheets: {
+      text: 'Откройте таблицу. На вкладке «Заявки» должна появиться строка с названием «Запись на консультацию». В журнале будет ссылка на эту строку.',
+      action: ['Открыть Google Sheets ↗', 'https://docs.google.com/spreadsheets/']
+    },
+    drive: {
+      text: 'Откройте свою папку. Внутри должен появиться MVP-demo.txt с ID теста в имени. Точная ссылка на файл будет в журнале выполнения.',
+      action: ['Открыть Google Диск ↗', page.drive]
+    },
+    calendar: {
+      text: 'В тестовом календаре должна появиться встреча «Разбор MVP» на завтра, 18:00–18:30 по Москве. В журнале будет ссылка на нужный день.',
+      action: ['Открыть Google Calendar ↗', page.calendar]
+    },
+    docs: {
+      text: 'Возьмите ссылку из поля url в журнале. Откроется Google Документ «Бриф на консультацию» с учебным текстом.',
+      action: ['Открыть Google Docs ↗', 'https://docs.google.com/document/']
+    },
+    slides: {
+      text: 'Возьмите ссылку из поля url в журнале. Откроется презентация с обложкой и тремя слайдами с тезисами.',
+      action: ['Открыть Google Slides ↗', 'https://docs.google.com/presentation/']
+    }
+  };
+
+  function setting(name, value) {
+    return 'Слева нажмите шестерёнку → «Свойства скрипта» → «Добавить свойство». Имя ' +
+      name + ', значение — ' + value + '. Нажмите «Сохранить свойства».';
+  }
+
+  function element(tag, value, className) {
+    const node = document.createElement(tag);
+    if (value) node.textContent = value;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function link(label, url, primary = false) {
+    const anchor = element('a', label, primary ? 'pill primary' : 'pill');
+    anchor.href = url;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener';
+    return anchor;
+  }
+
+  function downloadable(anchor, filename, content, media) {
+    anchor.href = 'data:' + media + ';charset=utf-8,' + encodeURIComponent(content);
+    anchor.download = filename;
+    return anchor;
+  }
+
+  function setStatus(message) {
+    clearTimeout(hideStatus);
+    status.textContent = message;
+    status.hidden = false;
+    hideStatus = setTimeout(() => { status.hidden = true; }, 2450);
+  }
+
+  async function copy(value, button, message) {
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch (error) {
+      const field = element('textarea', '', 'clipboard-fallback');
+      field.value = value;
+      document.body.append(field);
+      field.select();
+      let copied = false;
+      try { copied = document.execCommand('copy'); }
+      catch (unsupported) { copied = false; }
+      field.remove();
+      button.focus({preventScroll: true});
+      if (!copied) {
+        setStatus('Буфер обмена недоступен. Можно скачать файл.');
+        return;
+      }
+    }
+    setStatus(message);
+  }
+
+  function scriptFor(route) {
+    const example = JSON.stringify(route.example, null, 2).replace(
+      '"__TOMORROW_MOSCOW__"',
+      'Utilities.formatDate(new Date(Date.now() + 86400000), "Europe/Moscow", "yyyy-MM-dd") + "T18:00:00+03:00"'
+    );
+    return kit.base.replace('__SERVICE__', JSON.stringify(route.id)).trimEnd() +
+      '\n\n' + route.code.trim() + '\n\nfunction exampleData_() {\n  return ' + example.replace(/\n/g, '\n  ') + ';\n}\n';
+  }
+
+  function scriptStep(route) {
+    const source = scriptFor(route);
+    return {
+      title: 'Вставьте готовый код',
+      text: ['Откройте новый Apps Script под своим Google-аккаунтом. Замените весь текст в Code.gs кодом шаблона и нажмите «Сохранить».'],
+      actions: [
+        () => link('Новый проект Apps Script ↗', page.newScript, true),
+        () => {
+          const button = element('button', 'Скопировать код', 'pill');
+          button.type = 'button';
+          button.addEventListener('click', () => copy(source, button, 'Код скопирован'));
+          return button;
+        },
+        () => downloadable(element('a', 'Скачать .gs', 'pill'), 'mvp-' + route.id + '.gs', source, 'text/plain')
+      ]
+    };
+  }
+
+  function testStep(route) {
+    const service = result[route.id];
+    const action = service.action;
+    return {
+      title: 'Запустите проверку',
+      text: [
+        'В редакторе выберите testIntegration и нажмите «Выполнить». Если Google запросит разрешения, подтвердите доступ для собственного проекта.',
+        service.text
+      ],
+      actions: [() => link(action[0], action[1], true)]
+    };
+  }
+
+  function renderSteps(route) {
+    const steps = [...startSteps[route.id], scriptStep(route)];
+    if (settings[route.id]) steps.push(settings[route.id]);
+    steps.push(testStep(route));
+    const list = steps.map((step, index) => {
+      const row = element('li', '', 'step');
+      const number = element('span', String(index + 1), 'number');
+      number.setAttribute('aria-hidden', 'true');
+      const info = element('div', '', 'step-info');
+      info.append(element('h3', step.title), ...step.text.map(text => element('p', text)));
+      row.append(number, info);
+      if (step.actions) {
+        const actions = element('div', '', 'step-actions');
+        actions.append(...step.actions.map(build => build()));
+        row.append(actions);
+      }
+      return row;
+    });
+    byId('steps').replaceChildren(...list);
+  }
+
+  function exampleFor(route) {
+    const body = {...route.example};
+    if (route.id === 'calendar') {
+      const day = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).format(new Date(Date.now() + 86400000));
+      body.starts_at = day + 'T18:00:00+03:00';
+    }
+    return body;
+  }
+
+  function setExample(route) {
+    const json = JSON.stringify(webExample(route), null, 2);
+    downloadable(byId('download-json'), route.id + '-primer.json', json + '\n', 'application/json');
+  }
+
+  function prompt(route) {
+    const fields = route.fields.map(([name, description]) => name + ' (' + description + ')');
+    return [
+      'Подключи к моему MVP действие «' + route.action + '».',
+      'Найди в проекте серверное действие после нужного события пользователя. Отправь из него POST с event_id и объектом data. Поля data для этого сервиса: ' + fields.join(', ') + '.',
+      'Для Apps Script возьми адрес /exec из INTEGRATION_URL, ключ из INTEGRATION_KEY и добавь его в поле key. Для Make используй адрес вебхука и заголовок x-make-apikey. Храни секреты на сервере.',
+      'Проверь отправку на новом учебном примере. Покажи действие в MVP и тот же файл, сообщение или новую запись в подключённом сервисе.'
+    ].join('\n\n');
+  }
+
+  function selectRoute(id, setHash = true) {
+    const route = id === 'reserve' || id === 'fallback' ? reserve : routes.get(id) || routes.get('telegram');
+    if (active === route) return;
+    active = route;
+    for (const anchor of nav.querySelectorAll('a')) {
+      if (anchor.dataset.route === route.id) anchor.setAttribute('aria-current', 'true');
+      else anchor.removeAttribute('aria-current');
+    }
+    const showReserve = route === reserve;
+    byId('standard-route').hidden = showReserve;
+    byId('standard-guidance').hidden = showReserve;
+    byId('standard-links').hidden = showReserve;
+    byId('reserve-panel').hidden = !showReserve;
+    if (!showReserve) {
+      byId('route-title').textContent = route.action;
+      byId('route-use').textContent = route.use;
+      byId('make-map').textContent = route.make;
+      byId('service-docs').href = route.docs[0];
+      byId('service-docs').textContent = route.docs[1] + ' ↗';
+      renderSteps(route);
+      setExample(route);
+      readyWebCheck(route);
+      const [action, expected] = proof[route.id];
+      byId('proof-action').textContent = action;
+      byId('proof-result').textContent = expected;
+    }
+    if (setHash && location.hash !== '#' + route.id) history.replaceState(null, '', '#' + route.id);
+  }
+
+  for (const id of order) {
+    const anchor = element('a', labels[id], 'route-link');
+    anchor.href = '#' + id;
+    anchor.dataset.route = id;
+    anchor.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      selectRoute(id);
+    });
+    nav.append(anchor);
+  }
+
+  for (const anchor of document.querySelectorAll('[data-jump]')) {
+    anchor.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const section = byId(anchor.hash.slice(1));
+      section.scrollIntoView({block: 'start'});
+      section.setAttribute('tabindex', '-1');
+      section.focus({preventScroll: true});
+    });
+  }
+
+  byId('copy-prompt').addEventListener('click', event => copy(prompt(active), event.currentTarget, 'Задание скопировано'));
+  window.addEventListener('hashchange', () => {
+    const id = location.hash.slice(1);
+    if (routes.has(id) || id === 'reserve' || id === 'fallback' || !id) selectRoute(id, false);
+  });
+  const guideTrace = stepTrace(byId('guide-trace'));
+  const checkTrace = stepTrace(byId('web-trace'));
+  const testForm = byId('web-test-form');
+  const endpointField = byId('web-endpoint');
+  const keyField = byId('web-key');
+  const dataField = byId('web-data');
+  const nativePost = byId('web-native');
+  const liveResult = byId('web-result');
+  const bookingQuery = new URLSearchParams(location.search);
+  const incoming = {
+    id: bookingQuery.get('booking') || '',
+    subject: bookingQuery.get('subject') || '',
+    day: bookingQuery.get('day') || '',
+    time: bookingQuery.get('time') || ''
+  };
+  const hasBooking = /^mvp-[a-f0-9]{10}$/.test(incoming.id) &&
+    ['Разбор MVP','Проверка идеи','Подключение сервиса'].includes(incoming.subject) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(incoming.day) && /^(18:00|18:30|19:00)$/.test(incoming.time);
+  let browserAttempt;
+
+  function webExample(route) {
+    return hasBooking
+      ? {event_id:incoming.id,data:bookingData(incoming)[route.id]}
+      : {event_id:'mvp-' + route.id + '-demo-' + exampleSession,data:exampleFor(route)};
+  }
+
+  function previewRoute(route, payload) {
+    const [,expected] = proof[route.id];
+    const data = JSON.stringify(payload,null,2);
+    return [
+      {title:hasBooking ? 'Заявка из «Окна»' : 'Заявка в MVP',status:'Данные для примера',
+        detail:hasBooking ? 'Это номер и данные выбранной заявки в «Окне».' : 'Событие из продукта получает номер. Для примера используем эти данные.',
+        data},
+      {title:'Apps Script',status:'POST с JSON',method:'POST /exec',
+        detail:'Скрипт сверяет ключ, берёт поля data и вызывает ' + route.tag + '.',
+        data},
+      {title:route.tag,status:'Что появится',detail:expected}
+    ];
+  }
+
+  function readyWebCheck(route) {
+    const example = webExample(route);
+    guideTrace(previewRoute(route,example));
+    checkTrace(previewRoute(route,example));
+    byId('web-trace').hidden = true;
+    dataField.value = JSON.stringify(example,null,2);
+    endpointField.value = '';
+    keyField.value = '';
+    liveResult.hidden = true;
+    nativePost.hidden = true;
+    browserAttempt = null;
+    byId('web-status').textContent = 'Готово к отправке после настройки скрипта.';
+    byId('web-send').disabled = false;
+  }
+
+  function validEndpoint(value) {
+    const url = new URL(value.trim());
+    const path = /^\/(?:a\/macros\/[^/]+\/s\/|macros\/(?:u\/\d+\/)?s\/)[A-Za-z0-9_-]+\/exec$/;
+    if (url.protocol !== 'https:' || url.hostname !== 'script.google.com' || url.port ||
+        url.username || url.password || url.search || url.hash || !path.test(url.pathname)) {
+      throw new Error('Вставьте адрес собственного Apps Script, который заканчивается на /exec.');
+    }
+    return url.href;
+  }
+
+  function resultUrl(value, route) {
+    if (route.id === 'telegram') return 'https://web.telegram.org/';
+    try {
+      const url = new URL(value);
+      if (url.protocol === 'https:' && ['drive.google.com','docs.google.com','calendar.google.com'].includes(url.hostname)) return url.href;
+    } catch (error) {}
+    return '';
+  }
+
+  testForm.addEventListener('submit',async event => {
+    event.preventDefault();
+    const route = active;
+    const run = byId('web-send');
+    const status = byId('web-status');
+    let url, payload, key;
+    try {
+      url = validEndpoint(endpointField.value);
+      key = keyField.value.trim();
+      if (!/^[a-zA-Z0-9._~-]{32,128}$/.test(key)) throw new Error('Вставьте INTEGRATION_KEY из свойств своего скрипта.');
+      payload = JSON.parse(dataField.value);
+      if (!payload || typeof payload.event_id !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,79}$/.test(payload.event_id) ||
+          !payload.data || typeof payload.data !== 'object' || Array.isArray(payload.data)) {
+        throw new Error('В JSON нужны event_id и данные в объекте data.');
+      }
+      payload = {event_id:payload.event_id,data:payload.data};
+    } catch (error) {
+      status.textContent = error instanceof SyntaxError ? 'Проверьте синтаксис JSON.' : error.message;
+      return;
+    }
+    const attempt = {url,key,payload};
+    browserAttempt = attempt;
+    const steps = previewRoute(route,payload);
+    steps[0].status = 'Собрано'; steps[0].state = 'done';
+    steps[1].status = 'Отправляем'; steps[1].state = 'active';
+    steps[1].method = 'POST ' + url;
+    steps[2].status = 'Ждём ответ';
+    byId('web-trace').hidden = false;
+    checkTrace(steps,1);
+    status.textContent = 'Отправляем ' + payload.event_id;
+    run.disabled = true;
+    nativePost.hidden = true;
+    liveResult.hidden = true;
+    try {
+      const response = await fetch(url,{
+        method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+        body:JSON.stringify({...payload,key}),credentials:'omit',signal:AbortSignal.timeout(22000)
+      });
+      const reply = await response.json();
+      if (browserAttempt !== attempt || active !== route) return;
+      steps[1].status = 'HTTP ' + response.status;
+      steps[1].state = response.ok ? 'done' : 'error';
+      steps[2].data = JSON.stringify(reply,null,2);
+      if (reply.ok === true && reply.event_id === payload.event_id) {
+        steps[2].status = reply.duplicate ? 'Найден прежний результат' : 'Сервис подтвердил';
+        steps[2].state = 'done';
+        byId('web-receipt').textContent = JSON.stringify(reply.result,null,2);
+        const link = byId('web-result-link');
+        const href = resultUrl(reply.result?.url,route);
+        link.hidden = !href;
+        if (href) link.href = href;
+        liveResult.hidden = false;
+        status.textContent = 'Получен ответ на ' + payload.event_id;
+      } else {
+        steps[2].status = 'Ошибка';
+        steps[2].state = 'error';
+        status.textContent = typeof reply.message === 'string' ? reply.message : 'Сервис не подтвердил действие.';
+      }
+      checkTrace(steps,2);
+    } catch (error) {
+      if (browserAttempt !== attempt || active !== route) return;
+      steps[1].status = 'Ответ в своей вкладке';
+      steps[2].status = 'Пока без подтверждения';
+      status.textContent = 'Браузер не прочитал ответ. Откройте его отдельной кнопкой. Номер заявки сохранится.';
+      nativePost.hidden = false;
+      checkTrace(steps,1);
+    } finally {
+      if (browserAttempt === attempt && active === route) run.disabled = false;
+    }
+  });
+
+  nativePost.addEventListener('click',() => {
+    if (!browserAttempt) return;
+    const request = document.createElement('form');
+    request.method = 'POST';
+    request.action = browserAttempt.url;
+    request.target = '_blank';
+    request.rel = 'noopener';
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'payload';
+    input.value = JSON.stringify({...browserAttempt.payload,key:browserAttempt.key});
+    request.append(input);
+    document.body.append(request);
+    request.submit();
+    request.remove();
+  });
+  selectRoute(location.hash.slice(1), false);
+function stepTrace(root) {
+  const tabs = document.createElement('div');
+  tabs.className = 'trace-tabs';
+  const panel = document.createElement('div');
+  panel.className = 'trace-panel';
+  const title = document.createElement('strong');
+  const description = document.createElement('p');
+  const method = document.createElement('code');
+  const data = document.createElement('pre');
+  panel.append(title, description, method, data);
+  root.append(tabs, panel);
+  let entries = [];
+  function select(index) {
+    const item = entries[index];
+    tabs.querySelectorAll('button').forEach((button, position) => {
+      button.setAttribute('aria-pressed', String(index === position));
+    });
+    title.textContent = item.title;
+    description.textContent = item.detail;
+    method.hidden = !item.method;
+    method.textContent = item.method || '';
+    data.hidden = !item.data;
+    data.textContent = item.data || '';
+  }
+  return (items, active = 0) => {
+    entries = items;
+    items.forEach((item, index) => {
+      let button = tabs.children[index];
+      if (!button) {
+        button = document.createElement('button');
+        button.type = 'button';
+        button.addEventListener('click', () => select(index));
+        button.append(document.createElement('strong'), document.createElement('small'));
+        tabs.append(button);
+      }
+      button.children[0].textContent = (index + 1) + '. ' + item.title;
+      button.children[1].textContent = item.status;
+      button.dataset.state = item.state || '';
+    });
+    select(active);
+  };
+}
+
+function randomHex(length = 12) {
+  return Array.from(crypto.getRandomValues(new Uint8Array(length)), value => value.toString(16).padStart(2, '0')).join('');
+}
+
+function nextMoscowDay() {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone:'Europe/Moscow', year:'numeric', month:'2-digit', day:'2-digit'
+  }).format(new Date(Date.now() + 86400000));
+}
+
+function createBooking(subject, time) {
+  return {id:'mvp-' + randomHex(5), subject, day:nextMoscowDay(), time};
+}
+
+function bookingMessage(booking) {
+  return ['Учебная заявка ' + booking.id, booking.subject,
+    booking.day + ' · ' + booking.time + ' МСК'].join('\n');
+}
+
+function bookingData(booking) {
+  const body = bookingMessage(booking);
+  const bytes = new TextEncoder().encode(body + '\n');
+  return {
+    telegram: {text:body},
+    sheets: {title:booking.subject,note:booking.day + ' ' + booking.time + ' МСК'},
+    drive: {file_name:booking.id + '.txt', file_base64:btoa(String.fromCharCode(...bytes))},
+    calendar: {title:booking.subject,starts_at:booking.day + 'T' + booking.time + ':00+03:00',duration_min:30},
+    docs: {title:booking.subject,body},
+    slides: {title:booking.subject,points:[booking.subject,booking.time + ' МСК','Номер ' + booking.id]}
+  };
+}
+
+async function confirmNotification(url, message) {
+  for (const delay of [220, 520, 1050, 1700]) {
+    await new Promise(resolve => setTimeout(resolve,delay));
+    const response = await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(6000)});
+    if (!response.ok) throw new Error('Внешняя лента ответила HTTP ' + response.status);
+    const lines = (await response.text()).trim().split('\n').filter(Boolean);
+    const match = lines.map(line => JSON.parse(line)).find(item =>
+      item.event === 'message' && item.message === message && typeof item.id === 'string');
+    if (match) return match;
+  }
+  return null;
+}
+
+function bindBookingDelivery(form, readBooking, onBooking = () => {}, output = form) {
+  const send = form.querySelector('[data-send]');
+  const state = output.querySelector('[data-delivery-state]');
+  const result = output.querySelector('[data-delivery-result]');
+  const paint = stepTrace(output.querySelector('[data-trace]'));
+  const initialText = send.textContent;
+  let attempt = null;
+  let busy = false;
+  const idle = [
+    {title:'Заявка', status:'Готова к отправке', detail:'Из выбранных темы и времени собирается учебная заявка с номером.'},
+    {title:'Отправка', status:'Ожидает', detail:'Браузер отправляет текст заявки в отдельную ленту ntfy.'},
+    {title:'Результат', status:'Ожидает', detail:'После чтения ленты появятся сообщение с тем же номером и ссылка на результат.'}
+  ];
+  paint(idle);
+  form.addEventListener('submit',async event => {
+    event.preventDefault();
+    if (busy) return;
+    busy = true;
+    send.disabled = true;
+    const mustSend = !attempt;
+    if (mustSend) {
+      const booking = readBooking();
+      const feed = 'https://ntfy.sh/mvp-okno-' + randomHex();
+      attempt = {booking,message:bookingMessage(booking),feed,lookup:feed + '/json?poll=1',http:null};
+      onBooking(booking);
+    }
+    const current = attempt;
+    const steps = [
+      {title:'Заявка',status:'Собрана',state:'done',detail:'Тема, дата, время и номер взяты из формы.',data:JSON.stringify(current.booking,null,2)},
+      {title:'Отправка',status:mustSend ? 'Отправляем' : 'Проверяем',state:'active',detail:'Текст заявки передаётся по HTTP в отдельную ленту.',method:'POST ' + current.feed,data:current.message},
+      {...idle[2],method:'GET ' + current.lookup}
+    ];
+    send.textContent = mustSend ? 'Отправляем…' : 'Проверяем…';
+    state.textContent = mustSend ? 'Отправляем заявку в ntfy.' : 'Сверяем заявку в ленте.';
+    result.hidden = true;
+    paint(steps,mustSend ? 1 : 2);
+    try {
+      if (mustSend) {
+        const response = await fetch(current.feed + '?cache=yes',{
+          method:'POST',body:current.message,credentials:'omit',signal:AbortSignal.timeout(7000)
+        });
+        current.http = response.status;
+        if (!response.ok) {
+          if (response.status < 500) attempt = null;
+          throw new Error('HTTP ' + response.status);
+        }
+      }
+      steps[1].status = current.http ? 'HTTP ' + current.http : 'Проверяем по ленте';
+      steps[1].state = current.http ? 'done' : 'active';
+      steps[2].status = 'Ищем в ленте';
+      steps[2].state = 'active';
+      paint(steps,2);
+      const receipt = await confirmNotification(current.lookup,current.message);
+      if (!receipt) throw new Error('Нет записи с этим номером');
+      steps[1].state = 'done';
+      if (!current.http) steps[1].status = 'Доставка подтверждена';
+      steps[2].status = 'Номер совпал';
+      steps[2].state = 'done';
+      steps[2].data = JSON.stringify({id:receipt.id,topic:receipt.topic,message:receipt.message},null,2);
+      paint(steps,2);
+      result.hidden = false;
+      output.querySelector('[data-delivery-info]').textContent = receipt.message;
+      output.querySelector('[data-delivery-link]').href = current.feed;
+      output.querySelector('[data-delivery-proof]').href = current.lookup;
+      state.textContent = 'Заявка появилась в ntfy';
+      attempt = null;
+    } catch (error) {
+      const last = current.http && current.http >= 400 ? 1 : 2;
+      steps[last].status = current.http && current.http >= 400 ? 'HTTP ' + current.http : 'Пока без подтверждения';
+      steps[last].state = 'error';
+      paint(steps,last);
+      state.textContent = attempt ? 'Нажмите «Проверить ещё раз», чтобы найти эту же заявку.' : 'Сервис отклонил запрос. Попробуйте позже.';
+    } finally {
+      busy = false;
+      send.disabled = false;
+      send.textContent = attempt ? 'Проверить ещё раз' : initialText;
+    }
+  });
+}
+
+  bindBookingDelivery(byId('reserve-form'), () => createBooking('Разбор MVP', '18:00'));
+</script>
+</body>
+</html>
